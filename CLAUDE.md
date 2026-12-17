@@ -28,4 +28,12 @@ parent). Never commit to, or modify, the parent `kingdom-code` repo.
 
 ## Commands
 
-(To be filled once the Vite app exists: `npm install`, `npm run dev`, `npm run build`, `npm test`.)
+```bash
+npm install        # once
+npm run dev        # local dev server
+npm test           # vitest
+npm run build      # type-check + production build (base /cantiere/)
+```
+
+Deploy: merging to `main` runs `.github/workflows/ci.yml`, which publishes to GitHub Pages
+(https://roldans.github.io/cantiere/).

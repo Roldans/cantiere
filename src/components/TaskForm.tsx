@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { addDays, daysBetween, isIsoDay, isValidRate, type DurationSettings, type Task } from '../model'
-import { canBeAutomatic, changeStart, decideSave, formatCalc, isAutomatic, toggleFixedDates, type DateSpan } from '../duration'
-import { formatBytes } from '../format'
+import { canBeAutomatic, changeStart, decideSave, isAutomatic, toggleFixedDates, type DateSpan } from '../duration'
+import { formatCalc } from '../i18n/calc'
+import { numberText, parseDecimal } from '../i18n/format'
+import { useI18n } from '../i18n/useI18n'
 
 interface Props {
   task: Task
@@ -14,15 +16,16 @@ interface Props {
 }
 
 export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onClose }: Props) {
+  const { lang, t, fmtDate, fmtBytes } = useI18n()
   const [draft, setDraft] = useState<Task>(task)
   const set = <K extends keyof Task>(k: K, v: Task[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const [manualDates, setManualDates] = useState<DateSpan | null>(null)
   const [rateText, setRateText] = useState(() => {
     const o = task.rateOverride?.[settings.measure]
-    return o === undefined ? '' : String(o).replace('.', ',')
+    return o === undefined ? '' : numberText(o, lang)
   })
-  const rateInvalid = rateText.trim() !== '' && !isValidRate(Number(rateText.trim().replace(',', '.')))
-  const unit = settings.measure === 'size' ? 'MB' : 'file'
+  const rateInvalid = rateText.trim() !== '' && !isValidRate(parseDecimal(rateText))
+  const perDay = t(settings.measure === 'size' ? 'rate.perDay.size' : 'rate.perDay.fileCount')
 
   const auto = isAutomatic(draft)
   // The dates shown are exactly the dates that Save will store.
@@ -30,7 +33,7 @@ export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onCl
   const view: Task = decision.task
   const stale = decision.recalculated
   const snapped = auto && isIsoDay(view.start) && view.start !== draft.start
-  const calc = draft.driveStats ? formatCalc(draft, settings) : null
+  const calc = draft.driveStats ? formatCalc(draft, settings, lang) : null
   const startBad = !isIsoDay(view.start)
   const endBad = !auto && !isIsoDay(view.end)
   const orderBad = !startBad && isIsoDay(view.end) && view.end < view.start
@@ -38,11 +41,11 @@ export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onCl
 
   const setRate = (text: string) => {
     setRateText(text)
-    const t = text.trim()
-    const n = Number(t.replace(',', '.'))
+    const trimmed = text.trim()
+    const n = parseDecimal(trimmed)
     setDraft((d) => {
       const o = { ...d.rateOverride }
-      if (t === '') delete o[settings.measure]
+      if (trimmed === '') delete o[settings.measure]
       else if (isValidRate(n)) o[settings.measure] = n
       else return d
       return { ...d, rateOverride: Object.keys(o).length > 0 ? o : undefined }
@@ -59,14 +62,14 @@ export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onCl
           if (!invalid) onSave({ ...view, name: view.name.trim(), fixedDates: canBeAutomatic(view) ? view.fixedDates === true : true })
         }}
       >
-        <h2>{isNew ? 'Nuova attività' : 'Modifica attività'}</h2>
+        <h2>{t(isNew ? 'task.new' : 'task.edit')}</h2>
         <label>
-          Nome
-          <input autoFocus value={draft.name} onChange={(e) => set('name', e.target.value)} placeholder="Es. Consolidamento della pellicola pittorica" />
+          {t('task.name')}
+          <input autoFocus value={draft.name} onChange={(e) => set('name', e.target.value)} placeholder={t('task.namePlaceholder')} />
         </label>
         <div className="row2">
           <label>
-            Inizio
+            {t('task.start')}
             <input type="date" value={view.start} required aria-invalid={startBad}
               onChange={(e) => {
                 const start = e.target.value
@@ -74,36 +77,36 @@ export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onCl
               }} />
           </label>
           <label>
-            Fine
+            {t('task.end')}
             <input type="date" value={view.end} min={isIsoDay(view.start) ? view.start : undefined} required disabled={auto} aria-invalid={endBad}
               onChange={(e) => set('end', e.target.value)} />
           </label>
         </div>
-        {startBad && <p className="error">Inserisci una data di inizio valida.</p>}
-        {endBad && <p className="error">Inserisci una data di fine valida.</p>}
-        {orderBad && <p className="error">La fine non può essere prima dell’inizio.</p>}
-        {auto && <p className="muted">La fine è calcolata dalla cartella di Drive.</p>}
+        {startBad && <p className="error">{t('task.err.start')}</p>}
+        {endBad && <p className="error">{t('task.err.end')}</p>}
+        {orderBad && <p className="error">{t('task.err.order')}</p>}
+        {auto && <p className="muted">{t('task.endFromDrive')}</p>}
         {auto && stale && (
           <p className="notice">
-            Le date attuali restano invariate (inizio {fmt(draft.start)}, fine {fmt(draft.end)}). Con le impostazioni attuali sarebbero {fmt(stale.start)} - {fmt(stale.end)}.{' '}
+            {t('task.staleDates', { start: fmtDate(draft.start), end: fmtDate(draft.end), newStart: fmtDate(stale.start), newEnd: fmtDate(stale.end) })}{' '}
             <button type="button" className="link"
               onClick={() => setDraft((d) => ({ ...d, start: stale.start, end: stale.end }))}>
-              Ricalcola questa attività
+              {t('task.recalcThis')}
             </button>
           </p>
         )}
         {snapped && (
           <p className="notice">
-            L’inizio cadeva nel fine settimana: spostato al {fmt(view.start)} (primo giorno lavorativo).
+            {t('task.snapped', { start: fmtDate(view.start) })}
           </p>
         )}
         <label>
-          Avanzamento: {draft.progress}%
+          {t('task.progress', { percent: draft.progress })}
           <input type="range" min={0} max={100} step={5} value={draft.progress} onChange={(e) => set('progress', Number(e.target.value))} />
         </label>
         {others.length > 0 && (
           <fieldset>
-            <legend>Dopo quali attività?</legend>
+            <legend>{t('task.after.legend')}</legend>
             <div className="deps">
               {others.map((o) => (
                 <label key={o.id} className="check">
@@ -121,21 +124,25 @@ export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onCl
                   const start = addDays(last, 1)
                   setDraft((d) => ({ ...d, start, end: addDays(start, len) }))
                 }}>
-                Sposta subito dopo
+                {t('task.moveAfter')}
               </button>
             )}
           </fieldset>
         )}
         <fieldset>
-          <legend>Cartella di Google Drive</legend>
+          <legend>{t('task.drive.legend')}</legend>
           {draft.driveStats ? (
             <p className="muted">
-              {draft.driveFolderName ?? 'Cartella collegata'}: {draft.driveStats.fileCount} file, {formatBytes(draft.driveStats.totalBytes)}
+              {t('task.drive.linked', {
+                name: draft.driveFolderName ?? t('task.drive.folderDefault'),
+                files: t('drive.files', { count: draft.driveStats.fileCount }),
+                size: fmtBytes(draft.driveStats.totalBytes),
+              })}
             </p>
           ) : draft.driveFolderId ? (
-            <p className="muted">Cartella non ancora analizzata: le date si impostano a mano.</p>
+            <p className="muted">{t('task.drive.notScanned')}</p>
           ) : (
-            <p className="muted">Il collegamento con Drive arriva nella prossima versione.</p>
+            <p className="muted">{t('task.drive.comingSoon')}</p>
           )}
           {draft.driveFolderId && draft.driveStats && (
             <>
@@ -146,40 +153,38 @@ export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onCl
                     setDraft(r.draft)
                     setManualDates(r.remembered)
                   }} />
-                Date fisse
+                {t('task.fixedDates')}
               </label>
               <label>
-                Ritmo per questa attività ({unit} al giorno)
+                {t('task.rate', { perDay })}
                 <input inputMode="decimal" value={rateText} onChange={(e) => setRate(e.target.value)}
-                  placeholder={`Predefinito: ${String(settings.ratePerDay[settings.measure]).replace('.', ',')}`}
+                  placeholder={t('task.ratePlaceholder', { rate: numberText(settings.ratePerDay[settings.measure], lang) })}
                   aria-invalid={rateInvalid} />
               </label>
-              {rateInvalid && <p className="error">Inserisci un numero maggiore di zero.</p>}
-              {calc && <p className="calc">{auto ? calc : `Con date automatiche: ${calc}`}</p>}
+              {rateInvalid && <p className="error">{t('task.err.rate')}</p>}
+              {calc && <p className="calc">{auto ? calc : t('task.calcAuto', { calc })}</p>}
             </>
           )}
         </fieldset>
         <label>
-          Note
+          {t('task.notes')}
           <textarea rows={3} value={draft.notes ?? ''} onChange={(e) => set('notes', e.target.value)} />
         </label>
         <div className="actions">
           {!isNew && (
-            <button type="button" className="danger" onClick={() => confirmDelete(draft, onDelete)}>
-              Elimina
+            <button type="button" className="danger" onClick={() => confirmDelete(t('task.confirmDelete', { name: draft.name }), () => onDelete(draft.id))}>
+              {t('common.delete')}
             </button>
           )}
           <span className="spacer" />
-          <button type="button" onClick={onClose}>Annulla</button>
-          <button type="submit" className="primary" disabled={invalid}>Salva</button>
+          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" className="primary" disabled={invalid}>{t('common.save')}</button>
         </div>
       </form>
     </div>
   )
 }
 
-const fmt = (iso: string) => iso.split('-').reverse().join('/')
-
-function confirmDelete(task: Task, onDelete: (id: string) => void) {
-  if (window.confirm(`Eliminare "${task.name}"?`)) onDelete(task.id)
+function confirmDelete(message: string, onDelete: () => void) {
+  if (window.confirm(message)) onDelete()
 }

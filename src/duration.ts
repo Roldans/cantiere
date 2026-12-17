@@ -134,7 +134,7 @@ const rateChanged = (a: Task, b: Task) => MEASURES.some((m) => a.rateOverride?.[
 
 /**
  * Dates are recomputed only when something that drives them changed against the original task
- * (start, rate override, "Date fisse"); otherwise the stored dates are kept exactly.
+ * (start, rate override, "fixed dates"); otherwise the stored dates are kept exactly.
  */
 export function decideSave(draft: Task, original: Task | null, settings: DurationSettings): SaveDecision {
   const schedule = computeTaskSchedule(draft, settings)
@@ -161,7 +161,7 @@ export function changeStart(draft: Task, start: string): Task {
 }
 
 /**
- * Ticks or unticks "Date fisse". Unticking remembers the manual dates; re-ticking restores them.
+ * Ticks or unticks "fixed dates". Unticking remembers the manual dates; re-ticking restores them.
  * With nothing remembered (the task was automatic), ticking pins the dates currently displayed.
  */
 export function toggleFixedDates(draft: Task, view: Task, fixed: boolean, remembered: DateSpan | null): { draft: Task; remembered: DateSpan | null } {
@@ -170,37 +170,41 @@ export function toggleFixedDates(draft: Task, view: Task, fixed: boolean, rememb
   return { draft: { ...draft, ...dates, fixedDates: true }, remembered: null }
 }
 
-function num(n: number): string {
-  return String(n).replace('.', ',')
-}
-
-/** Shortest rendering of a value that still rounds to the same number of days as the exact value. */
-function shownValue(value: number, rate: number, rounding: Rounding): string {
+/** Fewest decimals at which the shown value still rounds to the same number of days as the exact value. */
+function shownDigits(value: number, rate: number, rounding: Rounding): number {
   const target = roundDays(value, rate, rounding)
   for (let d = 0; d <= 12; d++) {
-    const v = Number(value.toFixed(d))
-    if (roundDays(v, rate, rounding) === target) return num(v)
+    if (roundDays(Number(value.toFixed(d)), rate, rounding) === target) return d
   }
-  return num(value)
+  return 20
 }
 
-function unit(measure: Measure): string {
-  return measure === 'size' ? 'MB' : 'file'
+export interface CalcParts {
+  measure: Measure
+  /** Already rounded to `valueDigits` decimals, so that it rounds to the same days as the exact value. */
+  value: number
+  valueDigits: number
+  rate: number
+  /** The days the schedule uses; the single source for both the dates and the text. */
+  days: number
+  /** The rounded days were below the minimum, so the minimum decided. */
+  belowMin: boolean
+  calendar: DurationSettings['calendar']
 }
 
-/** Human line such as "180 MB / 20 MB al giorno = 9 giorni lavorativi"; null when unscanned. */
-export function formatCalc(task: Task, settings: DurationSettings): string | null {
-  const value = measureValue(task, settings.measure)
-  if (value === null) return null
+/** The numbers behind the calculation line, free of any language; null when unscanned. */
+export function describeCalc(task: Task, settings: DurationSettings): CalcParts | null {
+  const exact = measureValue(task, settings.measure)
+  if (exact === null) return null
   const rate = effectiveRate(task, settings)
-  const raw = roundDays(value, rate, settings.rounding)
-  const days = computeDays(value, rate, settings.rounding, settings.minDays)
-  const u = unit(settings.measure)
-  const what =
-    settings.calendar === 'working'
-      ? days === 1 ? 'giorno lavorativo' : 'giorni lavorativi'
-      : days === 1 ? 'giorno di calendario' : 'giorni di calendario'
-  const left = `${shownValue(value, rate, settings.rounding)} ${u} / ${num(rate)} ${u} al giorno`
-  if (raw < settings.minDays) return `${left}: meno del minimo, quindi ${days} ${what} (minimo)`
-  return `${left} = ${days} ${what}`
+  const valueDigits = shownDigits(exact, rate, settings.rounding)
+  return {
+    measure: settings.measure,
+    value: valueDigits === 20 ? exact : Number(exact.toFixed(valueDigits)),
+    valueDigits,
+    rate,
+    days: computeDays(exact, rate, settings.rounding, settings.minDays),
+    belowMin: roundDays(exact, rate, settings.rounding) < settings.minDays,
+    calendar: settings.calendar,
+  }
 }

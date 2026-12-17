@@ -23,7 +23,14 @@ parent). Never commit to, or modify, the parent `kingdom-code` repo.
 - No secrets in the repo. The OAuth client ID is public by design and goes in `.env` / Vite env as
   `VITE_GOOGLE_CLIENT_ID`; nothing else.
 - Never put Margherita's project data or Drive contents in the repo, tests or fixtures; use invented data.
-- UI language: Italian (the user is Italian). Code, comments and commits in English.
+- UI language: English by default, Italian selectable (the user is Italian). Code, comments and commits in English.
+  - Every user-visible text lives in `src/i18n/messages/*`. Add a new string to `en.ts` first, then to every other
+    language (`tsc` and the parity test fail otherwise). Components call `t('key', {params})` from `useI18n()`; plurals are
+    plural messages with a `count`.
+  - Numbers, dates and plurals go through `src/i18n` (never `toLocale*`, `Intl.*` or inline text elsewhere).
+    `duration.ts`, `shift.ts`, `model.ts` and `storage.ts` stay pure: no React, no i18n.
+  - A user's own data (project, task and folder names, notes) is never translated. The first-visit rule: English,
+    unless this device already holds saved projects (then Italian); the choice is stored under `cantiere.lang.v1`.
 - Mobile first-class for viewing and quick edits; heavy planning happens on desktop.
 
 ## Commands

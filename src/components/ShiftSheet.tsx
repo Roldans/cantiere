@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useI18n } from '../i18n/useI18n'
 import type { ShiftMove } from '../shift'
 
 interface Props {
@@ -13,11 +14,10 @@ interface Props {
   onClose: () => void
 }
 
-const fmt = (iso: string) => iso.split('-').reverse().join('/')
-
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 export function ShiftSheet({ moves, blockedNames, completedNames, heldNames, onApply, onClose }: Props) {
+  const { t, fmtDate } = useI18n()
   const dialog = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -47,24 +47,22 @@ export function ShiftSheet({ moves, blockedNames, completedNames, heldNames, onA
   }, [onClose])
 
   const hasMoves = moves.length > 0
-  const many = moves.length !== 1
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="shift-title" onClick={(e) => e.stopPropagation()}>
-        <h2 id="shift-title">{hasMoves ? (many ? 'Spostare le attività successive?' : "Spostare l'attività successiva?") : 'Attività non spostate'}</h2>
+        <h2 id="shift-title">{hasMoves ? t('shift.title', { count: moves.length }) : t('shift.titleNone')}</h2>
         {hasMoves && (
           <>
             <p className="muted">
-              {many ? 'Queste attività ora si sovrappongono' : 'Questa attività ora si sovrappone'} a un'attività da cui {many ? 'dipendono' : 'dipende'}.
-              Le date cambiano solo se confermi.
+              {t('shift.intro', { count: moves.length })}
             </p>
             <ul className="shift-list">
               {moves.map((m) => (
                 <li key={m.id}>
                   <strong>{m.name}</strong>
-                  {m.started && <span className="shift-tag">già iniziata</span>}
-                  <span className="muted">{fmt(m.from.start)} - {fmt(m.from.end)}</span>
-                  <span>{fmt(m.to.start)} - {fmt(m.to.end)}</span>
+                  {m.started && <span className="shift-tag">{t('shift.started')}</span>}
+                  <span className="muted">{fmtDate(m.from.start)} - {fmtDate(m.from.end)}</span>
+                  <span>{fmtDate(m.to.start)} - {fmtDate(m.to.end)}</span>
                 </li>
               ))}
             </ul>
@@ -72,28 +70,28 @@ export function ShiftSheet({ moves, blockedNames, completedNames, heldNames, onA
         )}
         {completedNames.length > 0 && (
           <p className="notice">
-            {completedNames.length === 1 ? 'Non spostata perché già completata' : 'Non spostate perché già completate'}: {completedNames.join(', ')}.
+            {t('shift.completed', { count: completedNames.length, names: completedNames.join(', ') })}
           </p>
         )}
         {blockedNames.length > 0 && (
           <p className="notice">
-            {blockedNames.length === 1 ? "Lasciata com'è per dipendenza circolare" : 'Lasciate come sono per dipendenze circolari'}: {blockedNames.join(', ')}.
+            {t('shift.blocked', { count: blockedNames.length, names: blockedNames.join(', ') })}
           </p>
         )}
         {heldNames.length > 0 && (
           <p className="notice">
-            {heldNames.length === 1 ? 'Non spostata perché legata a una dipendenza circolare' : 'Non spostate perché legate a una dipendenza circolare'}: {heldNames.join(', ')}.
+            {t('shift.held', { count: heldNames.length, names: heldNames.join(', ') })}
           </p>
         )}
         <div className="actions">
           <span className="spacer" />
           {hasMoves ? (
             <>
-              <button type="button" autoFocus onClick={onClose}>Lascia come sono</button>
-              <button type="button" className="primary" onClick={onApply}>Sposta</button>
+              <button type="button" autoFocus onClick={onClose}>{t('shift.keep')}</button>
+              <button type="button" className="primary" onClick={onApply}>{t('shift.apply')}</button>
             </>
           ) : (
-            <button type="button" className="primary" autoFocus onClick={onClose}>Chiudi</button>
+            <button type="button" className="primary" autoFocus onClick={onClose}>{t('common.close')}</button>
           )}
         </div>
       </div>

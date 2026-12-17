@@ -8,7 +8,8 @@ export interface ProjectStore {
   save(projects: Project[]): Promise<void>
 }
 
-const KEY = 'cantiere.projects.v1'
+export const PROJECTS_KEY = 'cantiere.projects.v1'
+const KEY = PROJECTS_KEY
 export const BACKUP_KEY = 'cantiere.projects.v1.backup'
 
 const isObj = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v)

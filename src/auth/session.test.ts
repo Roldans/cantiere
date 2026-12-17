@@ -7,8 +7,9 @@ import { createAuth, type Auth, type AuthSnapshot } from './session'
 
 const TOKEN = 'ya29.TEST-TOKEN-AAAA'
 const BOTH = `${SCOPE_APPDATA} ${SCOPE_METADATA}`
+// Real timer turns, not a count of microtasks: how many a Response body needs depends on the Node version.
 const flush = async () => {
-  for (let i = 0; i < 6; i++) await Promise.resolve()
+  for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
 interface Attempt {

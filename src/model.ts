@@ -130,7 +130,7 @@ export function newId(): string {
   return crypto.randomUUID()
 }
 
-/** Tasks whose dependencies end on or after their own start: shown as warnings, never auto-moved. */
+/** Tasks whose dependencies end on or after their own start: shown as warnings. Dates never move on their own: when a task gets longer, shift.ts proposes moves and the user confirms. */
 export function dependencyConflicts(tasks: Task[]): Set<string> {
   const byId = new Map(tasks.map((t) => [t.id, t]))
   const bad = new Set<string>()

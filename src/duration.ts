@@ -105,10 +105,16 @@ export function computeTaskSchedule(task: Task, settings: DurationSettings): Sch
   return { start: task.start, end: addDays(task.start, days - 1), days }
 }
 
-/** Applies the schedule to every automatic task; fixed and unlinked tasks are returned untouched. */
+/** A task at 100% progress is finished: bulk recalculation leaves it alone. */
+export function isCompleted(task: Pick<Task, 'progress'>): boolean {
+  return typeof task.progress === 'number' && task.progress >= 100
+}
+
+/** Applies the schedule to every automatic task; fixed, unlinked and completed (100%) tasks are returned untouched and not counted. */
 export function recomputeSchedules(tasks: Task[], settings: DurationSettings): { tasks: Task[]; changed: number } {
   let changed = 0
   const out = tasks.map((t) => {
+    if (isCompleted(t)) return t
     const s = computeTaskSchedule(t, settings)
     if (!s || (s.start === t.start && s.end === t.end)) return t
     changed++

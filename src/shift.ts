@@ -1,4 +1,4 @@
-import { addWorkingDays, nextWorkingDay, workingDaysBetween } from './duration'
+import { addWorkingDays, isCompleted, nextWorkingDay, workingDaysBetween } from './duration'
 import { addDays, daysBetween, isIsoDay, type DurationSettings, type Task } from './model'
 
 // Pure planning of the knock-on moves when a task gets longer. No React, no clock.
@@ -43,7 +43,6 @@ export function movedLaterIds(before: Task[], after: Task[]): string[] {
   return out
 }
 
-const isDone = (t: Task) => typeof t.progress === 'number' && t.progress >= 100
 const isStarted = (t: Task) => typeof t.progress === 'number' && t.progress > 0 && t.progress < 100
 
 /**
@@ -123,7 +122,7 @@ export function planShifts(tasks: Task[], seedIds: string[], settings: DurationS
   for (const id of order) {
     const t = byId.get(id)!
     if (dup.has(id) || !isIsoDay(t.start) || !isIsoDay(t.end)) continue
-    if (isDone(t)) {
+    if (isCompleted(t)) {
       if (overlapsChanged(t)) completedSet.add(id)
       continue
     }
@@ -171,7 +170,7 @@ export function planShifts(tasks: Task[], seedIds: string[], settings: DurationS
   for (const id of held) {
     const t = byId.get(id)!
     if (dup.has(id) || blockedSet.has(id) || !isIsoDay(t.start) || !isIsoDay(t.end) || !overlapsChanged(t)) continue
-    if (isDone(t)) completedSet.add(id)
+    if (isCompleted(t)) completedSet.add(id)
     else heldSet.add(id)
   }
 

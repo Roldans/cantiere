@@ -1,0 +1,134 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Gantt } from './components/Gantt'
+import { TaskForm } from './components/TaskForm'
+import { addDays, newId, projectRange, type Project, type Task } from './model'
+import { sampleProject } from './sample'
+import { localStore } from './storage'
+
+const ZOOMS = [12, 20, 32]
+
+export default function App() {
+  const [projects, setProjects] = useState<Project[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [currentId, setCurrentId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
+  const [zoom, setZoom] = useState(() => (window.innerWidth < 700 ? 0 : 1))
+
+  useEffect(() => {
+    localStore.load().then((ps) => {
+      setProjects(ps)
+      setCurrentId(ps[0]?.id ?? null)
+      setLoaded(true)
+    })
+  }, [])
+
+  useEffect(() => {
+    if (loaded) localStore.save(projects)
+  }, [projects, loaded])
+
+  const current = useMemo(() => projects.find((p) => p.id === currentId) ?? null, [projects, currentId])
+
+  const updateProject = (id: string, fn: (p: Project) => Project) =>
+    setProjects((ps) => ps.map((p) => (p.id === id ? { ...fn(p), updatedAt: new Date().toISOString() } : p)))
+
+  const addProject = (p: Project) => {
+    setProjects((ps) => [...ps, p])
+    setCurrentId(p.id)
+  }
+
+  const createProject = () => {
+    const name = window.prompt('Nome del cantiere')?.trim()
+    if (name) addProject({ id: newId(), name, tasks: [], updatedAt: new Date().toISOString() })
+  }
+
+  const renameProject = () => {
+    if (!current) return
+    const name = window.prompt('Nuovo nome', current.name)?.trim()
+    if (name) updateProject(current.id, (p) => ({ ...p, name }))
+  }
+
+  const deleteProject = () => {
+    if (!current || !window.confirm(`Eliminare il cantiere "${current.name}" e tutte le sue attività?`)) return
+    const rest = projects.filter((p) => p.id !== current.id)
+    setProjects(rest)
+    setCurrentId(rest[0]?.id ?? null)
+  }
+
+  const newTask = () => {
+    if (!current) return
+    const range = projectRange(current.tasks)
+    const start = range ? addDays(range.end, 1) : new Date().toISOString().slice(0, 10)
+    setEditing({ isNew: true, task: { id: newId(), name: '', start, end: addDays(start, 4), progress: 0, dependsOn: [] } })
+  }
+
+  const saveTask = (task: Task) => {
+    if (!current) return
+    updateProject(current.id, (p) => ({
+      ...p,
+      tasks: p.tasks.some((t) => t.id === task.id) ? p.tasks.map((t) => (t.id === task.id ? task : t)) : [...p.tasks, task],
+    }))
+    setEditing(null)
+  }
+
+  const deleteTask = (id: string) => {
+    if (!current) return
+    updateProject(current.id, (p) => ({
+      ...p,
+      tasks: p.tasks.filter((t) => t.id !== id).map((t) => ({ ...t, dependsOn: t.dependsOn.filter((d) => d !== id) })),
+    }))
+    setEditing(null)
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1>Cantiere</h1>
+        {projects.length > 0 && (
+          <select value={currentId ?? ''} onChange={(e) => setCurrentId(e.target.value)} aria-label="Cantiere">
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+        )}
+        <button onClick={createProject}>+ Cantiere</button>
+      </header>
+
+      {!loaded ? null : !current ? (
+        <section className="welcome">
+          <h2>Benvenuta!</h2>
+          <p>Crea il primo cantiere per pianificare le attività di restauro.</p>
+          <div className="actions">
+            <button className="primary" onClick={createProject}>Crea un cantiere</button>
+            <button onClick={() => addProject(sampleProject())}>Guarda un esempio</button>
+          </div>
+        </section>
+      ) : (
+        <main>
+          <div className="toolbar">
+            <button className="primary" onClick={newTask}>+ Attività</button>
+            <div className="zoom" role="group" aria-label="Zoom">
+              <button onClick={() => setZoom((z) => Math.max(0, z - 1))} disabled={zoom === 0} aria-label="Riduci">−</button>
+              <button onClick={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} disabled={zoom === ZOOMS.length - 1} aria-label="Ingrandisci">+</button>
+            </div>
+            <span className="spacer" />
+            <button className="link" onClick={renameProject}>Rinomina</button>
+            <button className="link danger" onClick={deleteProject}>Elimina</button>
+          </div>
+          <Gantt tasks={current.tasks} dayWidth={ZOOMS[zoom]} onSelect={(task) => setEditing({ task, isNew: false })} />
+          <p className="hint">Le barre più spesse sono attività collegate a cartelle di Drive con più file.</p>
+        </main>
+      )}
+
+      {editing && current && (
+        <TaskForm
+          task={editing.task}
+          isNew={editing.isNew}
+          others={current.tasks.filter((t) => t.id !== editing.task.id)}
+          onSave={saveTask}
+          onDelete={deleteTask}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </div>
+  )
+}

@@ -73,3 +73,10 @@ button.danger, .danger { color: var(--conflict); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .deps { display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow: auto; }
 .sheet label.check { flex-direction: row; align-items: center; gap: 8px; }
+
+.sheet select { border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--bg); min-height: 42px; }
+.sheet input:disabled { opacity: .7; }
+.sheet .notice { margin: 0; font-size: .85rem; color: var(--accent); }
+.sheet .error { margin: 0; font-size: .85rem; color: var(--conflict); }
+.sheet .calc { margin: 0; font-size: .9rem; font-weight: 600; }
+.sheet label.check { min-height: 42px; }

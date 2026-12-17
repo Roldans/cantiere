@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { addDays, daysBetween, dependencyConflicts, durationDays, projectRange, type Task } from '../model'
-import { barHeights, formatBytes } from '../sizing'
+import { formatBytes } from '../format'
 
 interface Props {
   tasks: Task[]
@@ -11,6 +11,7 @@ interface Props {
 
 const HEADER = 44
 const PAD = 10
+const BAR_H = 22
 const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
 
 export function Gantt({ tasks, dayWidth, onSelect, today = new Date().toISOString().slice(0, 10) }: Props) {
@@ -19,13 +20,11 @@ export function Gantt({ tasks, dayWidth, onSelect, today = new Date().toISOStrin
     if (!range) return null
     const start = addDays(range.start, -3)
     const days = daysBetween(start, range.end) + 8
-    const heights = barHeights(tasks)
     const conflicts = dependencyConflicts(tasks)
     let y = HEADER
     const rows = tasks.map((t) => {
-      const h = heights.get(t.id)!
-      const rowH = h + PAD * 2
-      const row = { task: t, y, rowH, barH: h, x: daysBetween(start, t.start) * dayWidth, w: durationDays(t) * dayWidth }
+      const rowH = BAR_H + PAD * 2
+      const row = { task: t, y, rowH, barH: BAR_H, x: daysBetween(start, t.start) * dayWidth, w: durationDays(t) * dayWidth }
       y += rowH
       return row
     })

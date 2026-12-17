@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Gantt } from './components/Gantt'
+import { ProjectSettings } from './components/ProjectSettings'
 import { TaskForm } from './components/TaskForm'
-import { addDays, newId, projectRange, type Project, type Task } from './model'
+import { recomputeSchedules } from './duration'
+import { addDays, newId, projectRange, resolveSettings, type DurationSettings, type Project, type Task } from './model'
 import { sampleProject } from './sample'
 import { localStore } from './storage'
 
@@ -12,6 +14,7 @@ export default function App() {
   const [loaded, setLoaded] = useState(false)
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
   const [zoom, setZoom] = useState(() => (window.innerWidth < 700 ? 0 : 1))
 
   useEffect(() => {
@@ -58,7 +61,7 @@ export default function App() {
     if (!current) return
     const range = projectRange(current.tasks)
     const start = range ? addDays(range.end, 1) : new Date().toISOString().slice(0, 10)
-    setEditing({ isNew: true, task: { id: newId(), name: '', start, end: addDays(start, 4), progress: 0, dependsOn: [] } })
+    setEditing({ isNew: true, task: { id: newId(), name: '', start, end: addDays(start, 4), progress: 0, dependsOn: [], fixedDates: true } })
   }
 
   const saveTask = (task: Task) => {
@@ -68,6 +71,16 @@ export default function App() {
       tasks: p.tasks.some((t) => t.id === task.id) ? p.tasks.map((t) => (t.id === task.id ? task : t)) : [...p.tasks, task],
     }))
     setEditing(null)
+  }
+
+  const saveSettings = (settings: DurationSettings, recalculate: boolean) => {
+    if (!current) return
+    updateProject(current.id, (p) => ({
+      ...p,
+      settings,
+      tasks: recalculate ? recomputeSchedules(p.tasks, settings).tasks : p.tasks,
+    }))
+    setShowSettings(false)
   }
 
   const deleteTask = (id: string) => {
@@ -111,11 +124,18 @@ export default function App() {
               <button onClick={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} disabled={zoom === ZOOMS.length - 1} aria-label="Ingrandisci">+</button>
             </div>
             <span className="spacer" />
+            <button onClick={() => setShowSettings(true)}>Impostazioni</button>
             <button className="link" onClick={renameProject}>Rinomina</button>
             <button className="link danger" onClick={deleteProject}>Elimina</button>
           </div>
           <Gantt tasks={current.tasks} dayWidth={ZOOMS[zoom]} onSelect={(task) => setEditing({ task, isNew: false })} />
-          <p className="hint">Le barre più spesse sono attività collegate a cartelle di Drive con più file.</p>
+          {current.tasks.some((t) => t.driveFolderId) && (
+            <p className="hint">
+              {resolveSettings(current).measure === 'fileCount'
+                ? 'Le attività collegate a una cartella di Drive durano di più quando la cartella contiene più file.'
+                : 'Le attività collegate a una cartella di Drive durano di più quando la cartella pesa di più.'}
+            </p>
+          )}
         </main>
       )}
 
@@ -123,10 +143,19 @@ export default function App() {
         <TaskForm
           task={editing.task}
           isNew={editing.isNew}
+          settings={resolveSettings(current)}
           others={current.tasks.filter((t) => t.id !== editing.task.id)}
           onSave={saveTask}
           onDelete={deleteTask}
           onClose={() => setEditing(null)}
+        />
+      )}
+      {showSettings && current && (
+        <ProjectSettings
+          settings={resolveSettings(current)}
+          tasks={current.tasks}
+          onSave={saveSettings}
+          onClose={() => setShowSettings(false)}
         />
       )}
     </div>

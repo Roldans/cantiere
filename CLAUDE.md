@@ -35,5 +35,6 @@ npm test           # vitest
 npm run build      # type-check + production build (base /cantiere/)
 ```
 
-Deploy: merging to `main` runs `.github/workflows/ci.yml`, which publishes to GitHub Pages
+CI and deploy: pull requests run `.github/workflows/ci.yml` (tests and build); merging to `main` runs
+`.github/workflows/deploy.yml`, which tests, builds and publishes to GitHub Pages
 (https://roldans.github.io/cantiere/).

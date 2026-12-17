@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Gantt } from './components/Gantt'
 import { ProjectSettings } from './components/ProjectSettings'
+import { ShiftSheet } from './components/ShiftSheet'
 import { TaskForm } from './components/TaskForm'
 import { recomputeSchedules } from './duration'
 import { addDays, newId, projectRange, resolveSettings, type DurationSettings, type Project, type Task } from './model'
 import { sampleProject } from './sample'
+import { applyShifts, movedLaterIds, planShifts, type ShiftMove } from './shift'
 import { localStore } from './storage'
 
 const ZOOMS = [12, 20, 32]
@@ -15,6 +17,7 @@ export default function App() {
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
   const [showSettings, setShowSettings] = useState(false)
+  const [shift, setShift] = useState<{ projectId: string; moves: ShiftMove[]; blockedNames: string[]; completedNames: string[]; heldNames: string[] } | null>(null)
   const [zoom, setZoom] = useState(() => (window.innerWidth < 700 ? 0 : 1))
 
   useEffect(() => {
@@ -31,11 +34,35 @@ export default function App() {
 
   const current = useMemo(() => projects.find((p) => p.id === currentId) ?? null, [projects, currentId])
 
+  // Proposes moves for the tasks that the saved edit pushed into overlap; opens nothing when there is nothing to say.
+  const offerShifts = (projectId: string, saved: Task[], seeds: string[], settings: DurationSettings) => {
+    if (seeds.length === 0) return
+    const plan = planShifts(saved, seeds, settings)
+    if (plan.moves.length + plan.blocked.length + plan.completed.length + plan.held.length === 0) return
+    const names = new Map(saved.map((t) => [t.id, t.name]))
+    const nameOf = (id: string) => names.get(id) ?? id
+    setShift({
+      projectId,
+      moves: plan.moves,
+      blockedNames: plan.blocked.map(nameOf),
+      completedNames: plan.completed.map(nameOf),
+      heldNames: plan.held.map(nameOf),
+    })
+  }
+
+  const applyPlan = () => {
+    if (!shift) return
+    const { projectId, moves } = shift
+    updateProject(projectId, (p) => ({ ...p, tasks: applyShifts(p.tasks, moves) }))
+    setShift(null)
+  }
+
   const updateProject = (id: string, fn: (p: Project) => Project) =>
     setProjects((ps) => ps.map((p) => (p.id === id ? { ...fn(p), updatedAt: new Date().toISOString() } : p)))
 
   const addProject = (p: Project) => {
     setProjects((ps) => [...ps, p])
+    setShift(null)
     setCurrentId(p.id)
   }
 
@@ -54,6 +81,7 @@ export default function App() {
     if (!current || !window.confirm(`Eliminare il cantiere "${current.name}" e tutte le sue attività?`)) return
     const rest = projects.filter((p) => p.id !== current.id)
     setProjects(rest)
+    setShift(null)
     setCurrentId(rest[0]?.id ?? null)
   }
 
@@ -66,21 +94,20 @@ export default function App() {
 
   const saveTask = (task: Task) => {
     if (!current) return
-    updateProject(current.id, (p) => ({
-      ...p,
-      tasks: p.tasks.some((t) => t.id === task.id) ? p.tasks.map((t) => (t.id === task.id ? task : t)) : [...p.tasks, task],
-    }))
+    const before = current.tasks
+    const after = before.some((t) => t.id === task.id) ? before.map((t) => (t.id === task.id ? task : t)) : [...before, task]
+    updateProject(current.id, (p) => ({ ...p, tasks: after }))
     setEditing(null)
+    offerShifts(current.id, after, movedLaterIds(before, after), resolveSettings(current))
   }
 
   const saveSettings = (settings: DurationSettings, recalculate: boolean) => {
     if (!current) return
-    updateProject(current.id, (p) => ({
-      ...p,
-      settings,
-      tasks: recalculate ? recomputeSchedules(p.tasks, settings).tasks : p.tasks,
-    }))
+    const before = current.tasks
+    const after = recalculate ? recomputeSchedules(before, settings).tasks : before
+    updateProject(current.id, (p) => ({ ...p, settings, tasks: after }))
     setShowSettings(false)
+    if (recalculate) offerShifts(current.id, after, movedLaterIds(before, after), resolveSettings({ settings }))
   }
 
   const deleteTask = (id: string) => {
@@ -97,7 +124,7 @@ export default function App() {
       <header className="topbar">
         <h1>Cantiere</h1>
         {projects.length > 0 && (
-          <select value={currentId ?? ''} onChange={(e) => setCurrentId(e.target.value)} aria-label="Cantiere">
+          <select value={currentId ?? ''} onChange={(e) => { setShift(null); setCurrentId(e.target.value) }} aria-label="Cantiere">
             {projects.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
@@ -149,6 +176,9 @@ export default function App() {
           onDelete={deleteTask}
           onClose={() => setEditing(null)}
         />
+      )}
+      {shift && current && shift.projectId === current.id && (
+        <ShiftSheet moves={shift.moves} blockedNames={shift.blockedNames} completedNames={shift.completedNames} heldNames={shift.heldNames} onApply={applyPlan} onClose={() => setShift(null)} />
       )}
       {showSettings && current && (
         <ProjectSettings

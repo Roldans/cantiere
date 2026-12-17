@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { AccountMenu } from './components/AccountMenu'
 import { Gantt } from './components/Gantt'
 import { ProjectSettings } from './components/ProjectSettings'
 import { LanguageSelector } from './components/LanguageSelector'
@@ -125,8 +126,9 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1>Cantiere</h1>
+        <h1 tabIndex={-1} data-auth-focus="app">Cantiere</h1>
         <LanguageSelector />
+        <AccountMenu />
         {projects.length > 0 && (
           <select value={currentId ?? ''} onChange={(e) => { setShift(null); setCurrentId(e.target.value) }} aria-label={t('project.selectLabel')}>
             {projects.map((p) => (

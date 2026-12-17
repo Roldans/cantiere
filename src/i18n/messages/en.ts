@@ -1,6 +1,9 @@
+import { authEn } from './en.auth'
+
 // Source of truth for the message keys and their placeholders. Add a new string here first,
 // then to every other language file (the type checker and the parity test insist on it).
 export const en = {
+  ...authEn,
   'language.label': 'Language',
 
   'project.selectLabel': 'Project',

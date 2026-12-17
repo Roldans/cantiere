@@ -18,6 +18,27 @@ parent). Never commit to, or modify, the parent `kingdom-code` repo.
   - Cached copy in browser storage for fast load; Drive is the source of truth.
 - Hosting: GitHub Pages (public repo).
 
+## Sign-in
+
+- Without a session the app shows only the sign-in screen (language selector included) and does not render the app.
+  This is a screen gate, not access control: projects live in this browser's storage and anyone with the device can
+  read them. `resolveLang` reads the stored projects once at startup, only to pick the language. Until #9, projects on
+  the device are shared between Google accounts. Code lives in `src/auth/` (pure, injected deps) plus `Gate`,
+  `SignInScreen`, `AccountMenu` and `SessionBanner` in `src/components/`.
+- While a sign-in attempt is open, `signIn` does nothing and the screen offers Cancel (a popup may never call back).
+  "Use another account" keeps the current session until the new account arrives; cancel or failure leaves it untouched.
+  The account lookup times out after 15 s. The account menu is hidden while a sheet is open, so a draft is never lost to it.
+- The access token lives in memory only: never in storage, logs or URLs. Only a hint `{permissionId, email}` is
+  persisted (`cantiere.auth.hint.v1`). After a reload the user taps sign-in again.
+- Every token request runs synchronously inside a click. No silent renewal and no request at load or at expiry:
+  an expired session keeps the app mounted and shows a banner with a "Sign in again" button.
+- Scopes are exactly `drive.appdata` and `drive.metadata.readonly`, with `include_granted_scopes: false`. Never add another.
+- No `VITE_GOOGLE_CLIENT_ID` means local-only mode: the app runs as before with a notice and never loads the Google script.
+  The client ID comes from the repo variable `VITE_GOOGLE_CLIENT_ID` at deploy; locally from `.env.local` (see `.env.example`).
+  `deploy.yml` fails early when that variable is empty, so production cannot publish in local-only mode; `ci.yml` does not need it.
+- The dev server is pinned to port 5173 (`strictPort`) because OAuth only accepts the registered origin.
+- New UI strings go in per-area files (`src/i18n/messages/en.<area>.ts` and `it.<area>.ts`) spread into `en.ts` and `it.ts`.
+
 ## Rules
 
 - No secrets in the repo. The OAuth client ID is public by design and goes in `.env` / Vite env as

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addWorkingDays, computeDays, changeStart, computeTaskSchedule, decideSave, toggleFixedDates, roundDays, effectiveRate, formatCalc, isAutomatic, isWorkingDay,
-  measureValue, nextWorkingDay, recomputeSchedules, workingDaysBetween,
+  isCompleted, measureValue, nextWorkingDay, recomputeSchedules, workingDaysBetween,
 } from './duration'
 import { DEFAULT_SETTINGS, type DurationSettings, type Task } from './model'
 import { sampleProject } from './sample'
@@ -173,6 +173,51 @@ describe('recomputeSchedules', () => {
   it('reports no change when dates already match', () => {
     const auto = task({ end: '2027-01-14' })
     expect(recomputeSchedules([auto], S()).changed).toBe(0)
+  })
+  it('leaves a completed task untouched and uncounted', () => {
+    const done = task({ id: 'done', progress: 100, end: '2027-01-08' })
+    const r = recomputeSchedules([done], S())
+    expect(r.changed).toBe(0)
+    expect(r.tasks[0]).toBe(done)
+    expect(recomputeSchedules([task({ progress: 120, end: '2027-01-08' })], S()).changed).toBe(0)
+  })
+  it('counts only the non-completed tasks of a mixed list', () => {
+    const done = task({ id: 'done', progress: 100, end: '2027-01-08' })
+    const open = task({ id: 'open', progress: 40, end: '2027-01-08' })
+    const r = recomputeSchedules([done, open], S())
+    expect(r.changed).toBe(1)
+    expect(r.tasks[0]).toBe(done)
+    expect(r.tasks[1].end).toBe('2027-01-14')
+  })
+  it('still recalculates a task at 99%', () => {
+    const r = recomputeSchedules([task({ progress: 99, end: '2027-01-08' })], S())
+    expect(r.changed).toBe(1)
+    expect(r.tasks[0].end).toBe('2027-01-14')
+  })
+  it('isCompleted is true only for a number >= 100', () => {
+    expect(isCompleted({ progress: 100 })).toBe(true)
+    expect(isCompleted({ progress: 99 })).toBe(false)
+    expect(isCompleted({ progress: undefined as unknown as number })).toBe(false)
+  })
+})
+
+describe('completed tasks and explicit recalculation', () => {
+  const done = task({ progress: 100, start: '2027-01-04', end: '2027-01-08' })
+  it('computeTaskSchedule still works for a completed task', () => {
+    expect(computeTaskSchedule(done, S())).toEqual({ start: '2027-01-04', end: '2027-01-14', days: 9 })
+  })
+  it('decideSave on a completed task still offers the recalculation', () => {
+    const d = decideSave({ ...done, name: 'x' }, done, S())
+    expect(d.task.end).toBe('2027-01-08')
+    expect(d.recalculated).toEqual({ start: '2027-01-04', end: '2027-01-14', days: 9 })
+  })
+  it('decideSave recomputes a completed task after an explicit start change', () => {
+    expect(decideSave({ ...done, start: '2027-01-05' }, done, S()).task.end).toBe('2027-01-15')
+  })
+  it('a task going from 100 to 90 keeps its stored dates on save', () => {
+    const d = decideSave({ ...done, progress: 90 }, done, S())
+    expect(d.task.start).toBe('2027-01-04')
+    expect(d.task.end).toBe('2027-01-08')
   })
 })
 

@@ -94,3 +94,26 @@ button.danger, .danger { color: var(--conflict); }
 .shift-list li > .muted { text-decoration: line-through; }
 .shift-tag { font-size: .75rem; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 0 8px; }
 .sheet .actions button { min-height: 42px; }
+
+/* Sign-in gate */
+.signin { max-width: 560px; margin-inline: auto; }
+.signin p { margin: 0 0 12px; }
+.signin h2:focus, .topbar h1:focus { outline: none; }
+.auth-status { min-height: 1.4em; font-size: .9rem; color: var(--muted); }
+.auth-error { color: var(--conflict); font-size: .9rem; margin: 0 0 12px; }
+.local-notice { margin: 0 auto; max-width: 1400px; padding: 0 16px 24px; font-size: .78rem; color: var(--muted); }
+.session-banner { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; background: var(--accent); color: var(--accent-ink); }
+.session-banner p { margin: 0; flex: 1 1 14rem; font-size: .9rem; }
+.session-banner p:empty { display: none; }
+.session-banner .auth-error { color: inherit; font-weight: 600; flex-basis: 100%; }
+.session-banner button { color: var(--ink); background: var(--surface); border-color: var(--surface); }
+.banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Sheets start below the banner, whatever height it has (set from its measured height). */
+.sheet-backdrop { padding-top: var(--banner-h, 0px); }
+.sheet { max-height: min(92vh, 100%); }
+.account-menu { position: relative; order: 2; }
+.account-menu > button { max-width: 11rem; }
+body:has(.sheet-backdrop) .account-menu { visibility: hidden; }
+.account-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+.account-panel { position: absolute; left: 0; top: calc(100% + 4px); z-index: 5; width: max-content; min-width: min(14rem, calc(100vw - 16px)); max-width: calc(100vw - 16px); display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / .18); }
+.account-panel .muted { overflow-wrap: anywhere; font-size: .85rem; }

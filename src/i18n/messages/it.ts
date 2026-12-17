@@ -1,8 +1,10 @@
 import type { MessageKey } from '../index'
 import type { Message } from '../types'
+import { authIt } from './it.auth'
 
 // Every key of en.ts is required here: a missing or extra key fails `tsc -b`.
 export const it: Record<MessageKey, Message> = {
+  ...authIt,
   'language.label': 'Lingua',
 
   'project.selectLabel': 'Cantiere',

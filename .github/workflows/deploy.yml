@@ -15,6 +15,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Require the Google client ID
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+        run: |
+          if [ -z "${VITE_GOOGLE_CLIENT_ID//[[:space:]]/}" ]; then
+            echo "::error title=Missing client ID::The repository variable VITE_GOOGLE_CLIENT_ID is empty. Set it under Settings > Secrets and variables > Actions > Variables. Publishing without it would ship the app in local-only mode."
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -23,6 +31,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

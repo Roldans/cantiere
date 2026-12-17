@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addWorkingDays, computeDays, changeStart, computeTaskSchedule, decideSave, toggleFixedDates, roundDays, effectiveRate, formatCalc, isAutomatic, isWorkingDay,
+  addWorkingDays, computeDays, changeStart, computeTaskSchedule, decideSave, toggleFixedDates, roundDays, effectiveRate, describeCalc, isAutomatic, isWorkingDay,
   isCompleted, measureValue, nextWorkingDay, recomputeSchedules, workingDaysBetween,
 } from './duration'
 import { DEFAULT_SETTINGS, type DurationSettings, type Task } from './model'
@@ -124,36 +124,32 @@ describe('computeTaskSchedule', () => {
   })
 })
 
-describe('formatCalc', () => {
-  it('formats the reference example', () => {
-    expect(formatCalc(task(), S())).toBe('180 MB / 20 MB al giorno = 9 giorni lavorativi')
+describe('describeCalc', () => {
+  it('describes the reference example', () => {
+    expect(describeCalc(task(), S())).toEqual({ measure: 'size', value: 180, valueDigits: 0, rate: 20, days: 9, belowMin: false, calendar: 'working' })
   })
-  it('uses singular and calendar wording', () => {
-    const one = task({ driveStats: { fileCount: 1, totalBytes: 20 * MB, checkedAt: '' } })
-    expect(formatCalc(one, S())).toBe('20 MB / 20 MB al giorno = 1 giorno lavorativo')
-    expect(formatCalc(task(), S({ calendar: 'calendar' }))).toBe('180 MB / 20 MB al giorno = 9 giorni di calendario')
-    expect(formatCalc(one, S({ calendar: 'calendar' }))).toBe('20 MB / 20 MB al giorno = 1 giorno di calendario')
-  })
-  it('uses file wording for the file count measure', () => {
-    const t = task({ driveStats: { fileCount: 45, totalBytes: MB, checkedAt: '' } })
-    expect(formatCalc(t, S({ measure: 'fileCount' }))).toBe('45 file / 20 file al giorno = 3 giorni lavorativi')
-  })
-  it('never shows numbers that contradict the result', () => {
+  it('keeps the fewest digits that still round to the same days', () => {
     const t = task({ driveStats: { fileCount: 1, totalBytes: Math.round(180.4 * MB), checkedAt: '' } })
-    expect(formatCalc(t, S())).toBe('180,4 MB / 20 MB al giorno = 10 giorni lavorativi')
+    expect(describeCalc(t, S())).toMatchObject({ value: 180.4, valueDigits: 1, days: 10 })
     const tiny = task({ driveStats: { fileCount: 1, totalBytes: 180 * MB + 1, checkedAt: '' } })
-    const text = formatCalc(tiny, S())!
-    expect(text).toContain('= 10 giorni')
-    expect(text.startsWith('180 MB')).toBe(false)
+    const c = describeCalc(tiny, S())!
+    expect(c.days).toBe(10)
+    expect(c.valueDigits).toBeGreaterThan(0)
+    expect(roundDays(c.value, c.rate, 'up')).toBe(10)
   })
-  it('explains when the minimum decides', () => {
+  it('flags when the minimum decides and uses the file count for that measure', () => {
     const small = task({ driveStats: { fileCount: 1, totalBytes: 5 * MB, checkedAt: '' } })
-    expect(formatCalc(small, S({ minDays: 3 }))).toBe('5 MB / 20 MB al giorno: meno del minimo, quindi 3 giorni lavorativi (minimo)')
+    expect(describeCalc(small, S({ minDays: 3 }))).toMatchObject({ value: 5, days: 3, belowMin: true })
     const zero = task({ driveStats: { fileCount: 0, totalBytes: 0, checkedAt: '' } })
-    expect(formatCalc(zero, S())).toBe('0 MB / 20 MB al giorno: meno del minimo, quindi 1 giorno lavorativo (minimo)')
+    expect(describeCalc(zero, S())).toMatchObject({ value: 0, days: 1, belowMin: true })
+    const files = task({ driveStats: { fileCount: 45, totalBytes: MB, checkedAt: '' } })
+    expect(describeCalc(files, S({ measure: 'fileCount', calendar: 'calendar' }))).toMatchObject({ measure: 'fileCount', value: 45, rate: 20, days: 3, calendar: 'calendar' })
   })
   it('returns null when unscanned', () => {
-    expect(formatCalc(task({ driveStats: undefined }), S())).toBeNull()
+    expect(describeCalc(task({ driveStats: undefined }), S())).toBeNull()
+  })
+  it('reports the same days as the schedule', () => {
+    expect(describeCalc(task(), S())!.days).toBe(computeTaskSchedule(task(), S())!.days)
   })
 })
 
@@ -225,7 +221,7 @@ describe('sample project', () => {
   it('has no dependency conflicts whatever the weekday and matches its folders', () => {
     for (let i = 0; i < 14; i++) {
       const today = new Date(Date.UTC(2027, 0, 4 + i)).toISOString().slice(0, 10)
-      const p = sampleProject(today)
+      const p = sampleProject('en', today)
       expect(dependencyConflicts(p.tasks).size).toBe(0)
       const linked = p.tasks.filter((x) => x.driveFolderId)
       expect(linked.length).toBeGreaterThan(0)
@@ -249,7 +245,7 @@ describe('empty or invalid start (finding 1)', () => {
       expect(r.changed).toBe(0)
       expect(r.tasks[0]).toBe(t)
       expect(() => decideSave(t, task(), S())).not.toThrow()
-      expect(formatCalc(t, S())).toContain('180')
+      expect(describeCalc(t, S())).toMatchObject({ value: 180 })
     }
   })
 })
@@ -316,9 +312,10 @@ describe('rounding boundaries (finding 5)', () => {
   })
   it('the calc line never contradicts the result for a one-byte overshoot', () => {
     const t = task({ driveStats: { fileCount: 1, totalBytes: 2000 * MB + 1, checkedAt: '' } })
-    const line = formatCalc(t, S())!
-    expect(line).toContain('101 giorni')
-    expect(line).not.toMatch(/^2000 MB/)
+    const c = describeCalc(t, S())!
+    expect(c.days).toBe(101)
+    expect(c.value).not.toBe(2000)
+    expect(roundDays(c.value, c.rate, 'up')).toBe(101)
   })
 })
 

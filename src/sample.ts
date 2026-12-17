@@ -1,12 +1,18 @@
 import { addDays, newId, type Project, type Task } from './model'
 import { addWorkingDays, nextWorkingDay } from './duration'
+import type { Lang, MessageKey } from './i18n'
+import { translate } from './i18n/translate'
 
 // Invented demo project (no real client data). Folder sizes are invented and follow the default rule
 // (20 MB per working day, rounded up), so the linked tasks are automatic and match their folders.
 // Every task starts on a working day right after its dependency ends, whatever weekday "today" is.
 const MB = 1_048_576
 
-export function sampleProject(today = new Date().toISOString().slice(0, 10)): Project {
+type SampleKey = Extract<MessageKey, `sample.${string}`>
+
+// The names are written in the language active now and are never retranslated afterwards (stored data stays as typed).
+export function sampleProject(lang: Lang, today = new Date().toISOString().slice(0, 10)): Project {
+  const t = (key: SampleKey) => translate(lang, key)
   const checkedAt = new Date().toISOString()
   const tasks: Task[] = []
   const cursor = nextWorkingDay(addDays(today, -12))
@@ -24,14 +30,14 @@ export function sampleProject(today = new Date().toISOString().slice(0, 10)): Pr
     }
     tasks.push(task)
   }
-  add('Documentazione fotografica iniziale', 5, 100, { name: 'Foto stato di fatto', files: 64, mb: 98 }) // 4.9 -> 5
-  add('Indagini diagnostiche', 3, 80, { name: 'Indagini', files: 24, mb: 52 }) // 2.6 -> 3
-  add('Consolidamento', 8, 0)
-  add('Pulitura', 10, 0)
-  add('Stuccatura e reintegrazione', 9, 0)
-  add('Relazione finale', 2, 0, { name: 'Relazione', files: 3, mb: 31 }) // 1.55 -> 2
+  add(t('sample.task1'), 5, 100, { name: t('sample.folder1'), files: 64, mb: 98 }) // 4.9 -> 5
+  add(t('sample.task2'), 3, 80, { name: t('sample.folder2'), files: 24, mb: 52 }) // 2.6 -> 3
+  add(t('sample.task3'), 8, 0)
+  add(t('sample.task4'), 10, 0)
+  add(t('sample.task5'), 9, 0)
+  add(t('sample.task6'), 2, 0, { name: t('sample.folder6'), files: 3, mb: 31 }) // 1.55 -> 2
   return {
-    id: newId(), name: 'Esempio · Pala d’altare', client: 'Parrocchia (esempio)', location: 'Roma',
+    id: newId(), name: t('sample.name'), client: t('sample.client'), location: t('sample.location'),
     tasks, updatedAt: new Date().toISOString(),
   }
 }

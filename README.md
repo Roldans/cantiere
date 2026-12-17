@@ -1,7 +1,9 @@
 # Cantiere
 
-Gestione dei cantieri di restauro: diagramma di Gantt con attività collegate a cartelle di Google Drive.
-Più file (e più pesanti) ci sono nella cartella, più spessa è la barra dell'attività.
+Plan art-restoration projects ("cantieri") as Gantt charts, with tasks linked to Google Drive folders.
+The more files (and the heavier they are) in the folder, the longer the task's bar.
+
+The interface is in English by default; Italian is selectable in the top bar.
 
 App web installabile (PWA): https://roldans.github.io/cantiere/
 

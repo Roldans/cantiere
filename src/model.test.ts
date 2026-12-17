@@ -1,17 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, dependencyConflicts, durationDays, resolveSettings, type Task } from './model'
-import { formatBytes } from './format'
 
 const t = (id: string, extra: Partial<Task> = {}): Task => ({
   id, name: id, start: '2027-01-04', end: '2027-01-08', progress: 0, dependsOn: [], ...extra,
-})
-
-describe('formatBytes', () => {
-  it('formats bytes', () => {
-    expect(formatBytes(0)).toBe('0 B')
-    expect(formatBytes(1536)).toBe('1.5 KB')
-    expect(formatBytes(3 * 1024 ** 3)).toBe('3.0 GB')
-  })
 })
 
 describe('model', () => {

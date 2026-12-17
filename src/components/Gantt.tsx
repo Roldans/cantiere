@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { addDays, daysBetween, dependencyConflicts, durationDays, projectRange, type Task } from '../model'
-import { formatBytes } from '../format'
+import { useI18n } from '../i18n/useI18n'
 
 interface Props {
   tasks: Task[]
@@ -12,9 +12,9 @@ interface Props {
 const HEADER = 44
 const PAD = 10
 const BAR_H = 22
-const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
 
 export function Gantt({ tasks, dayWidth, onSelect, today = new Date().toISOString().slice(0, 10) }: Props) {
+  const { t, fmtDate, fmtMonth, fmtBytes } = useI18n()
   const layout = useMemo(() => {
     const range = projectRange(tasks)
     if (!range) return null
@@ -40,7 +40,7 @@ export function Gantt({ tasks, dayWidth, onSelect, today = new Date().toISOStrin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayWidth, Boolean(layout)])
 
-  if (!layout) return <p className="empty">Nessuna attività. Aggiungi la prima per vedere il diagramma.</p>
+  if (!layout) return <p className="empty">{t('gantt.empty')}</p>
 
   const { start, days, rows, height, conflicts } = layout
   const width = days * dayWidth
@@ -50,7 +50,7 @@ export function Gantt({ tasks, dayWidth, onSelect, today = new Date().toISOStrin
   const dayCells = Array.from({ length: days }, (_, i) => {
     const iso = addDays(start, i)
     const d = new Date(iso + 'T00:00:00Z')
-    return { i, iso, dom: d.getUTCDate(), dow: d.getUTCDay(), month: d.getUTCMonth(), year: d.getUTCFullYear() }
+    return { i, iso, dom: d.getUTCDate(), dow: d.getUTCDay() }
   })
 
   return (
@@ -66,14 +66,14 @@ export function Gantt({ tasks, dayWidth, onSelect, today = new Date().toISOStrin
             <span className="gantt-name-text">{r.task.name}</span>
             {r.task.driveStats && (
               <span className="gantt-name-meta">
-                {r.task.driveStats.fileCount} file · {formatBytes(r.task.driveStats.totalBytes)}
+                {t('gantt.rowMeta', { files: t('drive.files', { count: r.task.driveStats.fileCount }), size: fmtBytes(r.task.driveStats.totalBytes) })}
               </span>
             )}
           </button>
         ))}
       </div>
       <div className="gantt-scroll" ref={scrollRef}>
-        <svg width={width} height={height} role="img" aria-label="Diagramma di Gantt">
+        <svg width={width} height={height} role="img" aria-label={t('gantt.label')}>
           <defs>
             <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
               <path d="M0,0 L8,4 L0,8 z" className="dep-head" />
@@ -86,7 +86,7 @@ export function Gantt({ tasks, dayWidth, onSelect, today = new Date().toISOStrin
               )}
               {(c.dom === 1 || c.i === 0) && (
                 <text x={c.i * dayWidth + 4} y={16} className="month-label">
-                  {MONTHS[c.month]} {c.year}
+                  {fmtMonth(c.iso)}
                 </text>
               )}
               {(dayWidth >= 18 || c.dow === 1) && (
@@ -129,8 +129,12 @@ export function Gantt({ tasks, dayWidth, onSelect, today = new Date().toISOStrin
               <g key={r.task.id} className="bar" onClick={() => onSelect(r.task)} tabIndex={0}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onSelect(r.task)}>
                 <title>
-                  {r.task.name} · {r.task.start} → {r.task.end}
-                  {r.task.driveStats ? ` · ${r.task.driveStats.fileCount} file, ${formatBytes(r.task.driveStats.totalBytes)}` : ''}
+                  {r.task.driveStats
+                    ? t('gantt.barTitleDrive', {
+                      name: r.task.name, start: fmtDate(r.task.start), end: fmtDate(r.task.end),
+                      files: t('drive.files', { count: r.task.driveStats.fileCount }), size: fmtBytes(r.task.driveStats.totalBytes),
+                    })
+                    : t('gantt.barTitle', { name: r.task.name, start: fmtDate(r.task.start), end: fmtDate(r.task.end) })}
                 </title>
                 <rect x={r.x + 1} y={by} width={r.w - 2} height={r.barH} rx={Math.min(6, r.barH / 2)}
                   className={'bar-bg' + (linked ? ' linked' : '') + (conflicts.has(r.task.id) ? ' conflict' : '')} />

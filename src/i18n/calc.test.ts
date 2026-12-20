@@ -13,6 +13,16 @@ const task = (extra: Partial<Task> = {}): Task => ({
 const S = (extra: Partial<DurationSettings> = {}): DurationSettings => ({ ...DEFAULT_SETTINGS, ...extra })
 const stats = (fileCount: number, totalBytes: number) => task({ driveStats: { fileCount, totalBytes, checkedAt: '' } })
 
+describe('pages', () => {
+  it('uses page wording in both languages', () => {
+    const t = stats(3, MB)
+    const counted = { ...t, driveStats: { ...t.driveStats!, pdf: { pages: 45, files: 3, unreadable: 0 } } }
+    expect(formatCalc(counted, S({ measure: 'pages' }), 'en')).toBe('45 pages / 10 pages per day = 5 working days')
+    expect(formatCalc(counted, S({ measure: 'pages' }), 'it')).toBe('45 pagine / 10 pagine al giorno = 5 giorni lavorativi')
+    expect(formatCalc(t, S({ measure: 'pages' }), 'en')).toBeNull()
+  })
+})
+
 describe('formatCalc (Italian, as before)', () => {
   it('formats the reference example', () => {
     expect(formatCalc(task(), S(), 'it')).toBe('180 MB / 20 MB al giorno = 9 giorni lavorativi')
@@ -60,7 +70,7 @@ describe('formatCalc (English)', () => {
     expect(formatCalc(stats(45, MB), S({ measure: 'fileCount' }), 'en')).toBe('45 files / 20 files per day = 3 working days')
   })
   it('pluralises the file unit by the shown value and by the rate separately', () => {
-    const one = (rate: number) => S({ measure: 'fileCount', ratePerDay: { size: 20, fileCount: rate } })
+    const one = (rate: number) => S({ measure: 'fileCount', ratePerDay: { size: 20, fileCount: rate, pages: 10 } })
     expect(formatCalc(stats(1, MB), one(1), 'en')).toBe('1 file / 1 file per day = 1 working day')
     expect(formatCalc(stats(1, MB), one(20), 'en')).toBe('1 file / 20 files per day = 1 working day')
     expect(formatCalc(stats(40, MB), one(1), 'en')).toBe('40 files / 1 file per day = 40 working days')
@@ -73,8 +83,8 @@ describe('formatCalc (English)', () => {
     expect(formatCalc(stats(0, 0), S(), 'en')).toBe('0 MB / 20 MB per day: below the minimum, so 1 working day (minimum)')
   })
   it('shows a decimal rate and large day counts without grouping', () => {
-    expect(formatCalc(stats(1, 30 * MB), S({ ratePerDay: { size: 7.5, fileCount: 20 } }), 'en')).toBe('30 MB / 7.5 MB per day = 4 working days')
-    expect(formatCalc(stats(1, 30 * MB), S({ ratePerDay: { size: 7.5, fileCount: 20 } }), 'it')).toBe('30 MB / 7,5 MB al giorno = 4 giorni lavorativi')
+    expect(formatCalc(stats(1, 30 * MB), S({ ratePerDay: { size: 7.5, fileCount: 20, pages: 10 } }), 'en')).toBe('30 MB / 7.5 MB per day = 4 working days')
+    expect(formatCalc(stats(1, 30 * MB), S({ ratePerDay: { size: 7.5, fileCount: 20, pages: 10 } }), 'it')).toBe('30 MB / 7,5 MB al giorno = 4 giorni lavorativi')
     expect(formatCalc(stats(1, 2_000_000 * MB), S(), 'en')).toContain('= 36500 working days')
   })
 })

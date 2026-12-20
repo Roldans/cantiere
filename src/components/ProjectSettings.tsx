@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { recomputeSchedules } from '../duration'
 import { numberText, parseDecimal } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
+import { MEASURE_LABEL, RATE_LABEL } from './measureLabels'
 import {
   isValidRate, MEASURES, type CalendarMode, type DurationSettings, type Measure, type Rounding, type Task,
 } from '../model'
@@ -13,9 +14,6 @@ interface Props {
   onClose: () => void
 }
 
-const MEASURE_LABEL = { size: 'settings.measure.size', fileCount: 'settings.measure.fileCount' } as const
-const RATE_LABEL = { size: 'rate.perDay.size', fileCount: 'rate.perDay.fileCount' } as const
-
 export function ProjectSettings({ settings, tasks, onSave, onClose }: Props) {
   const { lang, t } = useI18n()
   const toText = (n: number) => numberText(n, lang)
@@ -23,6 +21,7 @@ export function ProjectSettings({ settings, tasks, onSave, onClose }: Props) {
   const [rates, setRates] = useState<Record<Measure, string>>({
     size: toText(settings.ratePerDay.size),
     fileCount: toText(settings.ratePerDay.fileCount),
+    pages: toText(settings.ratePerDay.pages),
   })
   const [calendar, setCalendar] = useState<CalendarMode>(settings.calendar)
   const [rounding, setRounding] = useState<Rounding>(settings.rounding)
@@ -46,6 +45,7 @@ export function ProjectSettings({ settings, tasks, onSave, onClose }: Props) {
       ratePerDay: {
         size: rateOk('size') ? parseDecimal(rates.size) : settings.ratePerDay.size,
         fileCount: rateOk('fileCount') ? parseDecimal(rates.fileCount) : settings.ratePerDay.fileCount,
+        pages: rateOk('pages') ? parseDecimal(rates.pages) : settings.ratePerDay.pages,
       },
       calendar,
       rounding,
@@ -69,6 +69,7 @@ export function ProjectSettings({ settings, tasks, onSave, onClose }: Props) {
             {MEASURES.map((m) => <option key={m} value={m}>{t(MEASURE_LABEL[m])}</option>)}
           </select>
         </label>
+        {measure === 'pages' && <p className="notice">{t('settings.pagesNote')}</p>}
         <label>
           {t('settings.rate', { perDay: t(RATE_LABEL[measure]) })}
           <input inputMode="decimal" value={rates[measure]} aria-invalid={!rateOk(measure)}

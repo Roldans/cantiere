@@ -1,17 +1,21 @@
-import type { DriveStats } from '../model'
+import type { DriveStats, PdfStats } from '../model'
 import type { DriveClient } from './client'
 import { DriveAbortError, FolderNotFoundError, IncompleteResultError, MalformedResponseError, ScanLimitError } from './errors'
+import type { PageSource, PdfFile } from './pdfPages'
 import { childrenQuery, FOLDER_MIME, GOOGLE_NATIVE_PREFIX, isDriveId, MAX_PARENTS_PER_QUERY, SHORTCUT_MIME } from './query'
 import { resourceKeyHeaders } from './resourceKeys'
 
 // Counts the files below a folder. All or nothing: stats come back only when every page of every folder arrived
 // intact. Any error, abort, repeated page token, malformed page or incompleteSearch throws and returns nothing.
-// Requests run one at a time.
+// Requests run one at a time. Pages, when asked for, are counted after the listing, a few PDFs at once; a PDF that
+// cannot be opened is reported in the stats, any other failure stops the scan like the rest.
 
 export interface ScanProgress {
   files: number
   bytes: number
   foldersPending: number
+  /** Only while the pages are being counted. */
+  pdf?: { done: number; total: number }
 }
 
 export interface ScanLimits {
@@ -22,6 +26,8 @@ export interface ScanLimits {
 export const DEFAULT_LIMITS: ScanLimits = { maxItems: 200_000, maxRequests: 5_000 }
 export const PAGE_SIZE = 1000
 export const PROGRESS_INTERVAL_MS = 250
+export const PDFS_AT_ONCE = 4
+const PDF_MIME = 'application/pdf'
 
 export interface ScanOptions {
   signal?: AbortSignal
@@ -30,9 +36,38 @@ export interface ScanOptions {
   limits?: Partial<ScanLimits>
   resourceKeys?: ReadonlyMap<string, string>
   batchSize?: number
+  /** Also count the pages of the PDFs. Needs permission to read files. */
+  pages?: PageSource
 }
 
 const asRecord = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
+
+async function countPages(files: readonly PdfFile[], source: PageSource, signal: AbortSignal | undefined, onDone: (done: number) => void): Promise<PdfStats> {
+  const stats: PdfStats = { pages: 0, files: files.length, unreadable: 0 }
+  // The first failure stops the other counts too.
+  const all = new AbortController()
+  const stop = () => all.abort()
+  signal?.addEventListener('abort', stop, { once: true })
+  let next = 0
+  let done = 0
+  const work = async () => {
+    while (next < files.length) {
+      if (signal?.aborted || all.signal.aborted) throw new DriveAbortError()
+      const pages = await source.count(files[next++], all.signal)
+      if (pages === null) stats.unreadable++
+      else stats.pages += pages
+      onDone(++done)
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: Math.min(PDFS_AT_ONCE, files.length) }, work))
+    return stats
+  } finally {
+    stop()
+    signal?.removeEventListener('abort', stop)
+    source.flush()
+  }
+}
 
 export async function scanFolder(client: DriveClient, rootId: string, opts: ScanOptions = {}): Promise<DriveStats> {
   // Ids that cannot be real (the sample project's "demo") never reach Drive.
@@ -64,12 +99,14 @@ export async function scanFolder(client: DriveClient, rootId: string, opts: Scan
   let bytes = 0
   let requests = 1
   let lastProgress = Number.NEGATIVE_INFINITY
+  const pdfs: PdfFile[] = []
+  let pdfProgress: ScanProgress['pdf']
   const report = (force: boolean) => {
     if (!opts.onProgress) return
     const t = now()
     if (!force && t - lastProgress < PROGRESS_INTERVAL_MS) return
     lastProgress = t
-    opts.onProgress({ files, bytes, foldersPending: queue.length })
+    opts.onProgress({ files, bytes, foldersPending: queue.length, ...(pdfProgress ? { pdf: pdfProgress } : {}) })
   }
 
   while (queue.length > 0) {
@@ -87,7 +124,7 @@ export async function scanFolder(client: DriveClient, rootId: string, opts: Scan
             q,
             pageSize: PAGE_SIZE,
             pageToken,
-            fields: 'nextPageToken,incompleteSearch,files(id,mimeType,size)',
+            fields: `nextPageToken,incompleteSearch,files(id,mimeType,size${opts.pages ? ',md5Checksum' : ''})`,
             supportsAllDrives: true,
             includeItemsFromAllDrives: true,
           },
@@ -117,6 +154,7 @@ export async function scanFolder(client: DriveClient, rootId: string, opts: Scan
             size = typeof f.size === 'string' && /^\d+$/.test(f.size) ? Number(f.size) : Number.NaN
             if (!Number.isSafeInteger(size)) throw new MalformedResponseError('bad size')
           }
+          if (opts.pages && f.mimeType === PDF_MIME) pdfs.push({ id: f.id, size, ...(typeof f.md5Checksum === 'string' && f.md5Checksum ? { md5: f.md5Checksum } : {}) })
           files++
           bytes += size
           if (!Number.isSafeInteger(bytes)) throw new MalformedResponseError('size overflow')
@@ -133,6 +171,16 @@ export async function scanFolder(client: DriveClient, rootId: string, opts: Scan
     } while (pageToken !== undefined)
   }
   check()
+  let pdf: PdfStats | undefined
+  if (opts.pages) {
+    const count = (done: number) => {
+      pdfProgress = { done, total: pdfs.length }
+      report(done === 0)
+    }
+    if (pdfs.length > 0) count(0)
+    pdf = await countPages(pdfs, opts.pages, signal, count)
+    check()
+  }
   report(true)
-  return { fileCount: files, totalBytes: bytes, checkedAt: new Date(now()).toISOString() }
+  return { fileCount: files, totalBytes: bytes, checkedAt: new Date(now()).toISOString(), ...(pdf ? { pdf } : {}) }
 }

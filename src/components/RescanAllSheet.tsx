@@ -9,6 +9,8 @@ interface Props {
   drive: DriveService
   /** The linked tasks as they were when the run started. */
   tasks: Task[]
+  /** Count the pages of the PDFs too. */
+  pages: boolean
   onFinish: (outcome: RescanOutcome) => void
 }
 
@@ -16,7 +18,7 @@ const FOCUSABLE = 'button:not([disabled])'
 
 // Blocks the screen while every linked folder is scanned, so nothing else can be edited meanwhile.
 // Cancel (or Escape) stops the run and applies nothing.
-export function RescanAllSheet({ drive, tasks, onFinish }: Props) {
+export function RescanAllSheet({ drive, tasks, pages, onFinish }: Props) {
   const { t, fmtBytes } = useI18n()
   const [shown, setShown] = useState<{ progress: RescanProgress | null; announced: Announced<RescanProgress> | null }>({ progress: null, announced: null })
   const { progress, announced } = shown
@@ -30,18 +32,20 @@ export function RescanAllSheet({ drive, tasks, onFinish }: Props) {
   useEffect(() => {
     const c = new AbortController()
     ctrl.current = c
-    void rescanTasks(tasks, (id, onProgress) => drive.scan(id, { signal: c.signal, onProgress }), {
+    void rescanTasks(tasks, (id, onProgress) => drive.scan(id, { pages, signal: c.signal, onProgress }), {
       signal: c.signal,
       onProgress: (p) => {
         const now = Date.now()
-        setShown((prev) => ({ progress: p, announced: throttleAnnounce(prev.announced, String(p.index), p, now) }))
+        setShown((prev) => ({ progress: p, announced: throttleAnnounce(prev.announced, `${p.index}${p.pdf ? ':pdf' : ''}`, p, now) }))
       },
     }).then((outcome) => {
       if (!c.signal.aborted) finish.current(outcome)
     })
     return () => c.abort()
-  }, [drive, tasks])
+  }, [drive, tasks, pages])
 
+  const amount = (p: RescanProgress) =>
+    p.pdf ? t('drive.pages.progress', { done: p.pdf.done, count: p.pdf.total }) : t('drive.all.files', { count: p.files, size: fmtBytes(p.bytes) })
   const cancel = () => {
     ctrl.current?.abort()
     finish.current({ results: [], stopped: 'cancelled' })
@@ -71,13 +75,13 @@ export function RescanAllSheet({ drive, tasks, onFinish }: Props) {
           {progress && (
             <>
               <p>{t('drive.all.progress', { index: progress.index, total: progress.total, name: progress.name })}</p>
-              <p className="muted">{t('drive.all.files', { count: progress.files, size: fmtBytes(progress.bytes) })}</p>
+              <p className="muted">{amount(progress)}</p>
             </>
           )}
         </div>
         <p className="sr-only" role="status">
           {announced
-            ? `${t('drive.all.progress', { index: announced.value.index, total: announced.value.total, name: announced.value.name })}. ${t('drive.all.files', { count: announced.value.files, size: fmtBytes(announced.value.bytes) })}`
+            ? `${t('drive.all.progress', { index: announced.value.index, total: announced.value.total, name: announced.value.name })}. ${amount(announced.value)}`
             : t('drive.pick.loading')}
         </p>
         <div className="actions">

@@ -10,11 +10,13 @@ import type { FailureKind } from './errors'
 export interface Progress {
   files: number
   bytes: number
+  /** PDFs whose pages were counted, once that has started. */
+  pdf?: { done: number; total: number }
 }
 
 export type ScanState =
   | { phase: 'idle' }
-  | { phase: 'running'; run: number; folderId: string; files: number; bytes: number; announced: Announced<Progress> }
+  | { phase: 'running'; run: number; folderId: string; files: number; bytes: number; pdf?: Progress['pdf']; announced: Announced<Progress> }
   | { phase: 'failed'; kind: FailureKind; limit: number }
 
 export interface LinkState {
@@ -28,7 +30,7 @@ export type LinkEvent =
   | { type: 'edit'; update: (d: Task) => Task }
   | { type: 'pick'; run: number; at: number; folder: { id: string; name: string } }
   | { type: 'rescan'; run: number; at: number }
-  | { type: 'progress'; run: number; at: number; files: number; bytes: number }
+  | { type: 'progress'; run: number; at: number; files: number; bytes: number; pdf?: Progress['pdf'] }
   | { type: 'scanned'; run: number; stats: DriveStats }
   | { type: 'failed'; run: number; kind: FailureKind; limit: number }
   | { type: 'cancel' }
@@ -66,12 +68,11 @@ export function linkReducer(state: LinkState, e: LinkEvent): LinkState {
       if (!draft.driveFolderId) return state
       return { ...state, scan: running(e.run, draft.driveFolderId, e.at) }
 
-    case 'progress':
+    case 'progress': {
       if (scan.phase !== 'running' || scan.run !== e.run) return state
-      return {
-        ...state,
-        scan: { ...scan, files: e.files, bytes: e.bytes, announced: throttleAnnounce(scan.announced, 'scan', { files: e.files, bytes: e.bytes }, e.at) },
-      }
+      const now: Progress = { files: e.files, bytes: e.bytes, ...(e.pdf ? { pdf: e.pdf } : {}) }
+      return { ...state, scan: { ...scan, ...now, announced: throttleAnnounce(scan.announced, e.pdf ? 'pdf' : 'scan', now, e.at) } }
+    }
 
     case 'scanned': {
       if (scan.phase !== 'running' || scan.run !== e.run) return state

@@ -146,6 +146,15 @@ describe('review fixes', () => {
     const { d } = await load({ ...base, driveStats: stats, rateOverride: { fileCount: 3, size: 5 } })
     expect(d.has(BACKUP_KEY)).toBe(false)
   })
+  it('keeps valid page counts and drops damaged ones with a backup', async () => {
+    const pdf = { pages: 45, files: 3, unreadable: 1 }
+    const good = await load({ ...base, driveStats: { ...stats, pdf } }, {})
+    expect(good.ps[0].tasks[0].driveStats?.pdf).toEqual(pdf)
+    expect(good.d.has(BACKUP_KEY)).toBe(false)
+    const bad = await load({ ...base, driveStats: { ...stats, pdf: { pages: -1 } } }, {})
+    expect(bad.ps[0].tasks[0].driveStats).not.toHaveProperty('pdf')
+    expect(bad.d.has(BACKUP_KEY)).toBe(true)
+  })
   it('no backup when settings ratePerDay keys come in another order', async () => {
     const { d } = await load({ ...base, driveStats: stats }, { settings: { ratePerDay: { fileCount: 3, size: 5 } } })
     expect(d.has(BACKUP_KEY)).toBe(false)

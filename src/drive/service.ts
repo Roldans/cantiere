@@ -2,6 +2,7 @@ import type { DriveStats } from '../model'
 import type { DriveClient } from './client'
 import { FolderNotFoundError, FolderRejectedError, MalformedResponseError } from './errors'
 import { browseQuery, folderSearchQuery, FOLDER_MIME, isDriveId, MY_DRIVE_ROOT, SHORTCUT_MIME } from './query'
+import type { PageSource } from './pdfPages'
 import { resourceKeyHeaders } from './resourceKeys'
 import { scanFolder, type ScanProgress } from './scan'
 
@@ -31,13 +32,14 @@ export interface DriveService {
   getFolder(id: string, signal?: AbortSignal): Promise<FolderRef>
   listFolders(parentId: string, opts?: { pageToken?: string; signal?: AbortSignal }): Promise<FolderPage>
   searchFolders(text: string, opts?: { pageToken?: string; signal?: AbortSignal }): Promise<FolderPage>
-  scan(folderId: string, opts?: { signal?: AbortSignal; onProgress?: (p: ScanProgress) => void }): Promise<DriveStats>
+  /** With `pages`, the pages of the PDFs are counted too. */
+  scan(folderId: string, opts?: { pages?: boolean; signal?: AbortSignal; onProgress?: (p: ScanProgress) => void }): Promise<DriveStats>
 }
 
 const asRecord = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
 const SAFE_KEY = /^[A-Za-z0-9_-]{1,64}$/
 
-export function createDriveService(client: DriveClient, deps: { now?: () => number } = {}): DriveService {
+export function createDriveService(client: DriveClient, deps: { now?: () => number; pages?: PageSource } = {}): DriveService {
   const resourceKeys = new Map<string, string>()
   const remember = (id: string, key: unknown) => {
     if (typeof key === 'string' && SAFE_KEY.test(key)) resourceKeys.set(id, key)
@@ -111,6 +113,6 @@ export function createDriveService(client: DriveClient, deps: { now?: () => numb
     getFolder,
     listFolders: (parentId, opts) => listPage(browseQuery(parentId === MY_DRIVE_ROOT ? MY_DRIVE_ROOT : parentId), 100, opts),
     searchFolders: (text, opts) => listPage(folderSearchQuery(text), 25, opts),
-    scan: (folderId, opts = {}) => scanFolder(client, folderId, { ...opts, now: deps.now, resourceKeys }),
+    scan: (folderId, opts = {}) => scanFolder(client, folderId, { ...opts, pages: opts.pages ? deps.pages : undefined, now: deps.now, resourceKeys }),
   }
 }

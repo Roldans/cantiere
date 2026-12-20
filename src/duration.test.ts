@@ -81,8 +81,18 @@ describe('rates and measures', () => {
     expect(measureValue(task(), 'fileCount')).toBe(10)
     expect(measureValue({ driveStats: undefined }, 'size')).toBeNull()
   })
+  it('pages: ten a day by default; a folder whose pages were never counted keeps its dates', () => {
+    const counted = { ...task().driveStats!, pdf: { pages: 45, files: 3, unreadable: 0 } }
+    const s = S({ measure: 'pages' })
+    expect(computeTaskSchedule(task({ driveStats: counted }), s)!.days).toBe(5)
+    expect(measureValue(task(), 'pages')).toBeNull()
+    expect(computeTaskSchedule(task(), s)).toBeNull()
+    expect(decideSave(task(), null, s)).toEqual({ task: task(), recalculated: null })
+    expect(recomputeSchedules([task()], s).changed).toBe(0)
+    expect(describeCalc(task(), s)).toBeNull()
+  })
   it('resolves default and per-task override per measure', () => {
-    const s = S({ ratePerDay: { size: 30, fileCount: 4 } })
+    const s = S({ ratePerDay: { size: 30, fileCount: 4, pages: 10 } })
     expect(effectiveRate(task(), s)).toBe(30)
     expect(effectiveRate(task({ rateOverride: { size: 60 } }), s)).toBe(60)
     expect(effectiveRate(task({ rateOverride: { size: 60 } }), { ...s, measure: 'fileCount' })).toBe(4)
@@ -94,7 +104,7 @@ describe('rates and measures', () => {
     const files = computeTaskSchedule(t, S({ measure: 'fileCount' }))!
     expect(size.days).toBe(9) // 180 MB / 20
     expect(files.days).toBe(1) // 10 files / 20, min 1
-    const custom = S({ measure: 'fileCount', ratePerDay: { size: 20, fileCount: 2 } })
+    const custom = S({ measure: 'fileCount', ratePerDay: { size: 20, fileCount: 2, pages: 10 } })
     expect(computeTaskSchedule(t, custom)!.days).toBe(5)
     expect(computeTaskSchedule(t, { ...custom, measure: 'size' })!.days).toBe(9)
   })

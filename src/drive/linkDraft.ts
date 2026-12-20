@@ -1,4 +1,5 @@
 import type { DriveStats, Task } from '../model'
+import { followReading } from '../reading'
 import { throttleAnnounce, type Announced } from './announce'
 import type { FailureKind } from './errors'
 
@@ -60,7 +61,8 @@ export function linkReducer(state: LinkState, e: LinkEvent): LinkState {
       let keepFixed = state.keepFixed
       if (!draft.driveFolderId) keepFixed = undefined
       else if (draft.driveStats) keepFixed = draft.fixedDates === true
-      const { driveStats: _old, ...rest } = draft
+      // Other documents: what was read of the old ones says nothing about them.
+      const { driveStats: _old, read: _read, ...rest } = draft
       return { draft: { ...rest, driveFolderId: e.folder.id, driveFolderName: e.folder.name }, keepFixed, scan: running(e.run, e.folder.id, e.at) }
     }
 
@@ -78,7 +80,7 @@ export function linkReducer(state: LinkState, e: LinkEvent): LinkState {
       if (scan.phase !== 'running' || scan.run !== e.run) return state
       const next: Task =
         draft.driveFolderId === scan.folderId
-          ? { ...draft, driveStats: e.stats, fixedDates: draft.driveStats ? draft.fixedDates : (state.keepFixed ?? false) }
+          ? followReading({ ...draft, driveStats: e.stats, fixedDates: draft.driveStats ? draft.fixedDates : (state.keepFixed ?? false) })
           : draft
       return { draft: next, keepFixed: undefined, scan: { phase: 'idle' } }
     }
@@ -91,7 +93,7 @@ export function linkReducer(state: LinkState, e: LinkEvent): LinkState {
       return scan.phase === 'running' ? { ...state, scan: { phase: 'failed', kind: 'cancelled', limit: 0 } } : state
 
     case 'unlink': {
-      const { driveFolderId: _id, driveFolderName: _name, driveStats: _stats, ...rest } = draft
+      const { driveFolderId: _id, driveFolderName: _name, driveStats: _stats, read: _read, readToday: _today, ...rest } = draft
       return { draft: { ...rest, start: e.view.start, end: e.view.end, fixedDates: true }, keepFixed: undefined, scan: { phase: 'idle' } }
     }
   }

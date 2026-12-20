@@ -2,12 +2,14 @@ import type { MessageKey } from '../index'
 import type { Message } from '../types'
 import { authIt } from './it.auth'
 import { driveIt } from './it.drive'
+import { readIt } from './it.read'
 import { syncIt } from './it.sync'
 
 // Every key of en.ts is required here: a missing or extra key fails `tsc -b`.
 export const it: Record<MessageKey, Message> = {
   ...authIt,
   ...driveIt,
+  ...readIt,
   ...syncIt,
   'language.label': 'Lingua',
 
@@ -88,7 +90,7 @@ export const it: Record<MessageKey, Message> = {
   'settings.measure.size': 'Dimensione (MB)',
   'settings.measure.fileCount': 'Numero di file',
   'settings.measure.pages': 'Pagine dei PDF',
-  'settings.pagesNote': 'Per contare le pagine, Cantiere ha bisogno del tuo permesso di leggere i file del tuo Drive. Apre solo i PDF delle cartelle che colleghi, su questo dispositivo, e conserva soltanto il numero di pagine.',
+  'settings.pagesNote': 'Per contare le pagine, Cantiere ha bisogno del tuo permesso di leggere i file del tuo Drive. Apre solo i PDF delle cartelle che colleghi, su questo dispositivo, e conserva soltanto i nomi e il numero di pagine.',
   'settings.rate': 'Ritmo predefinito ({perDay})',
   'settings.calendar': 'Giorni',
   'settings.calendar.working': 'Lavorativi (lun-ven)',

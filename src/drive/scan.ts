@@ -1,4 +1,4 @@
-import type { DriveStats, PdfStats } from '../model'
+import type { DriveStats, PdfDoc, PdfStats } from '../model'
 import type { DriveClient } from './client'
 import { DriveAbortError, FolderNotFoundError, IncompleteResultError, MalformedResponseError, ScanLimitError } from './errors'
 import type { PageSource, PdfFile } from './pdfPages'
@@ -43,7 +43,8 @@ export interface ScanOptions {
 const asRecord = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
 
 async function countPages(files: readonly PdfFile[], source: PageSource, signal: AbortSignal | undefined, onDone: (done: number) => void): Promise<PdfStats> {
-  const stats: PdfStats = { pages: 0, files: files.length, unreadable: 0 }
+  const stats = { pages: 0, files: files.length, unreadable: 0 }
+  const docs = files.map((f): PdfDoc => ({ id: f.id, name: f.name || f.id, pages: null, ...(f.md5 ? { md5: f.md5 } : {}) }))
   // The first failure stops the other counts too.
   const all = new AbortController()
   const stop = () => all.abort()
@@ -53,7 +54,9 @@ async function countPages(files: readonly PdfFile[], source: PageSource, signal:
   const work = async () => {
     while (next < files.length) {
       if (signal?.aborted || all.signal.aborted) throw new DriveAbortError()
-      const pages = await source.count(files[next++], all.signal)
+      const at = next++
+      const pages = await source.count(files[at], all.signal)
+      docs[at].pages = pages
       if (pages === null) stats.unreadable++
       else stats.pages += pages
       onDone(++done)
@@ -61,7 +64,7 @@ async function countPages(files: readonly PdfFile[], source: PageSource, signal:
   }
   try {
     await Promise.all(Array.from({ length: Math.min(PDFS_AT_ONCE, files.length) }, work))
-    return stats
+    return { ...stats, docs }
   } finally {
     stop()
     signal?.removeEventListener('abort', stop)
@@ -124,7 +127,7 @@ export async function scanFolder(client: DriveClient, rootId: string, opts: Scan
             q,
             pageSize: PAGE_SIZE,
             pageToken,
-            fields: `nextPageToken,incompleteSearch,files(id,mimeType,size${opts.pages ? ',md5Checksum' : ''})`,
+            fields: `nextPageToken,incompleteSearch,files(id,mimeType,size${opts.pages ? ',name,md5Checksum' : ''})`,
             supportsAllDrives: true,
             includeItemsFromAllDrives: true,
           },
@@ -154,7 +157,7 @@ export async function scanFolder(client: DriveClient, rootId: string, opts: Scan
             size = typeof f.size === 'string' && /^\d+$/.test(f.size) ? Number(f.size) : Number.NaN
             if (!Number.isSafeInteger(size)) throw new MalformedResponseError('bad size')
           }
-          if (opts.pages && f.mimeType === PDF_MIME) pdfs.push({ id: f.id, size, ...(typeof f.md5Checksum === 'string' && f.md5Checksum ? { md5: f.md5Checksum } : {}) })
+          if (opts.pages && f.mimeType === PDF_MIME) pdfs.push({ id: f.id, size, ...(typeof f.name === 'string' ? { name: f.name } : {}), ...(typeof f.md5Checksum === 'string' && f.md5Checksum ? { md5: f.md5Checksum } : {}) })
           files++
           bytes += size
           if (!Number.isSafeInteger(bytes)) throw new MalformedResponseError('size overflow')

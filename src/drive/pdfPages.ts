@@ -7,6 +7,7 @@ import { isDriveId } from './query'
 
 export interface PdfFile {
   id: string
+  name?: string
   size: number
   /** Changes with the content. Without it the count is not remembered. */
   md5?: string

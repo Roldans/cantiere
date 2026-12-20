@@ -1,5 +1,6 @@
 import { authEn } from './en.auth'
 import { driveEn } from './en.drive'
+import { readEn } from './en.read'
 import { syncEn } from './en.sync'
 
 // Source of truth for the message keys and their placeholders. Add a new string here first,
@@ -7,6 +8,7 @@ import { syncEn } from './en.sync'
 export const en = {
   ...authEn,
   ...driveEn,
+  ...readEn,
   ...syncEn,
   'language.label': 'Language',
 
@@ -87,7 +89,7 @@ export const en = {
   'settings.measure.size': 'Size (MB)',
   'settings.measure.fileCount': 'Number of files',
   'settings.measure.pages': 'PDF pages',
-  'settings.pagesNote': 'To count pages, Cantiere needs your permission to read the files in your Drive. It only opens the PDFs in the folders you link, on this device, and keeps just the number of pages.',
+  'settings.pagesNote': 'To count pages, Cantiere needs your permission to read the files in your Drive. It only opens the PDFs in the folders you link, on this device, and keeps just their names and how many pages they have.',
   'settings.rate': 'Default rate ({perDay})',
   'settings.calendar': 'Days',
   'settings.calendar.working': 'Working days (Mon-Fri)',

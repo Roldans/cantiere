@@ -186,7 +186,7 @@ describe('a scan that counts pages', () => {
     }) as unknown as typeof fetch
     const store = memory()
     const { client } = createTestClient({ fetch: fetchFn })
-    return { reads, store, client, pages: () => createPageSource(client, realCounter, store, 'ada') }
+    return { bytes, reads, store, client, pages: () => createPageSource(client, realCounter, store, 'ada') }
   }
   it('adds up the pages and names what is missing, and the second scan opens only what it could not count', async () => {
     const s = setup()
@@ -196,7 +196,8 @@ describe('a scan that counts pages', () => {
     expect(stats).toMatchObject({ fileCount: 4, pdf: { pages: 30, files: 3, unreadable: 1 } })
     expect(seen.map((p) => p.pdf).filter(Boolean)).toEqual([0, 1, 2, 3, 3].map((done) => ({ done, total: 3 })))
     s.reads.length = 0
-    expect((await scanFolder(s.client, ROOT, { pages: s.pages() })).pdf).toEqual({ pages: 30, files: 3, unreadable: 1 })
+    expect((await scanFolder(s.client, ROOT, { pages: s.pages() })).pdf).toMatchObject({ pages: 30, files: 3, unreadable: 1 })
+    expect(stats.pdf?.docs?.map((d) => [d.name, d.pages === null]).sort()).toEqual(Object.keys(s.bytes).map((id) => [id, id === fid('pdf-bad')]).sort())
     expect(new Set(s.reads)).toEqual(new Set([fid('pdf-bad')]))
   })
   it('a lost session stops the scan, but what was counted is remembered', async () => {

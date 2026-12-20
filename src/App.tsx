@@ -1,9 +1,11 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { AccountMenu } from './components/AccountMenu'
 import { BLOCK_MESSAGE, failureText } from './components/driveMessages'
 import { Gantt } from './components/Gantt'
 import { ImportSheet } from './components/ImportSheet'
 import { MEASURE_HINT } from './components/measureLabels'
+import { ReadingToday } from './components/ReadingToday'
+import { changesText } from './components/readingText'
 import { ProjectSettings } from './components/ProjectSettings'
 import { RescanAllSheet } from './components/RescanAllSheet'
 import { LanguageSelector } from './components/LanguageSelector'
@@ -17,9 +19,11 @@ import { useDriveService } from './drive/useDriveService'
 import { recomputeSchedules } from './duration'
 import { useI18n } from './i18n/useI18n'
 import { addDays, newId, projectRange, resolveSettings, type DurationSettings, type Project, type Task } from './model'
+import { docChanges, moveEnd, planReading, taskKey } from './reading'
 import { sampleProject } from './sample'
 import { applyShifts, movedLaterIds, planShifts, type ShiftMove } from './shift'
 import { useProjects } from './sync/useProjects'
+import { useToday } from './useToday'
 
 const ZOOMS = [12, 20, 32]
 
@@ -44,6 +48,10 @@ export default function App() {
   const countsPages = measure === 'pages'
   const block = driveBlock(auth, countsPages)
   const uncounted = countsPages && current ? current.tasks.filter((t) => t.driveFolderId && !t.driveStats?.pdf).length : 0
+  const noDocuments = countsPages && current !== null && current.tasks.some((t) => t.driveFolderId && t.driveStats?.pdf && !t.driveStats.pdf.docs)
+  const tellRescan = noDocuments && block === null
+  const today = useToday()
+  const reading = useMemo(() => planReading(projects, today), [projects, today])
   const tellUncounted = uncounted > 0 && block === null
 
   // Proposes moves for the tasks that the saved edit pushed into overlap; opens nothing when there is nothing to say.
@@ -71,6 +79,25 @@ export default function App() {
 
   const updateProject = (id: string, fn: (p: Project) => Project) =>
     setProjects((ps) => ps.map((p) => (p.id === id ? { ...fn(p), updatedAt: new Date().toISOString() } : p)))
+
+  // The plan of one task with its unsaved changes, sharing each day with all the others.
+  const planWith = (draft: Task) => {
+    if (!current) return null
+    const tasks = current.tasks.some((t) => t.id === draft.id) ? current.tasks.map((t) => (t.id === draft.id ? draft : t)) : [...current.tasks, draft]
+    return planReading(projects.map((p) => (p.id === current.id ? { ...p, tasks } : p)), today).byTask.get(taskKey(current.id, draft.id)) ?? null
+  }
+
+  const changeTask = (projectId: string, taskId: string, update: (t: Task) => Task) =>
+    updateProject(projectId, (p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === taskId ? update(t) : t)) }))
+
+  const moveTaskEnd = (projectId: string, taskId: string, end: string) => {
+    const project = projects.find((p) => p.id === projectId)
+    if (!project) return
+    const after = project.tasks.map((t) => (t.id === taskId ? moveEnd(t, end) : t))
+    changeTask(projectId, taskId, (t) => moveEnd(t, end))
+    setCurrentId(projectId)
+    offerShifts(projectId, after, movedLaterIds(project.tasks, after), resolveSettings(project))
+  }
 
   const addProject = (p: Project) => {
     setProjects((ps) => [...ps, p])
@@ -144,6 +171,10 @@ export default function App() {
       lines: [
         ...(done > 0 ? [t('drive.all.done', { count: done })] : []),
         ...(failedCount > 0 ? [t('drive.all.failed', { count: failedCount, names: failedNames.join(', ') })] : []),
+        ...(settings.measure === 'pages' ? before : []).flatMap((old) => {
+          const now = after.find((x) => x.id === old.id)
+          return now ? changesText(t, docChanges(old, now)).map((what) => t('read.inTask', { name: old.name, what })) : []
+        }),
       ],
     })
     if (recalc) offerShifts(current.id, after, movedLaterIds(before, after), settings)
@@ -215,12 +246,14 @@ export default function App() {
               <button className="link" onClick={() => setRescanNote(null)}>{t('common.close')}</button>
             </div>
           )}
+          <ReadingToday plan={reading} today={today} showProject={projects.length > 1} onChange={changeTask} onMoveEnd={moveTaskEnd} />
           <Gantt tasks={current.tasks} dayWidth={ZOOMS[zoom]} onSelect={(task) => setEditing({ task, isNew: false })} />
           {current.tasks.some((t) => t.driveFolderId) && (
             <p className="hint">
               {t(MEASURE_HINT[measure])}
             </p>
           )}
+          {tellRescan && <p className="hint">{t('read.rescanAll')}</p>}
           {tellUncounted && <p className="hint">{t('hint.uncounted', { count: uncounted })}</p>}
           {block && current.tasks.some((t) => t.driveFolderId) && (
             <p className="hint">
@@ -239,6 +272,8 @@ export default function App() {
           isNew={editing.isNew}
           settings={resolveSettings(current)}
           drive={drive}
+          today={today}
+          planWith={planWith}
           others={current.tasks.filter((t) => t.id !== editing.task.id)}
           onSave={saveTask}
           onDelete={deleteTask}

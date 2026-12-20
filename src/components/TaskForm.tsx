@@ -6,6 +6,7 @@ import { numberText, parseDecimal } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
 import { initialLinkState, linkReducer } from '../drive/linkDraft'
 import type { DriveService } from '../drive/service'
+import { RATE_LABEL } from './measureLabels'
 import { DriveLink } from './DriveLink'
 
 interface Props {
@@ -32,7 +33,7 @@ export function TaskForm({ task, others, isNew, settings, drive, onSave, onDelet
     return o === undefined ? '' : numberText(o, lang)
   })
   const rateInvalid = rateText.trim() !== '' && !isValidRate(parseDecimal(rateText))
-  const perDay = t(settings.measure === 'size' ? 'rate.perDay.size' : 'rate.perDay.fileCount')
+  const perDay = t(RATE_LABEL[settings.measure])
 
   const auto = isAutomatic(draft)
   // The dates shown are exactly the dates that Save will store.
@@ -92,7 +93,8 @@ export function TaskForm({ task, others, isNew, settings, drive, onSave, onDelet
         {startBad && <p className="error">{t('task.err.start')}</p>}
         {endBad && <p className="error">{t('task.err.end')}</p>}
         {orderBad && <p className="error">{t('task.err.order')}</p>}
-        {auto && <p className="muted">{t('task.endFromDrive')}</p>}
+        {auto && calc && <p className="muted">{t('task.endFromDrive')}</p>}
+        {auto && !calc && <p className="notice">{t('task.pagesMissing')}</p>}
         {auto && stale && (
           <p className="notice">
             {t('task.staleDates', { start: fmtDate(draft.start), end: fmtDate(draft.end), newStart: fmtDate(stale.start), newEnd: fmtDate(stale.end) })}{' '}
@@ -138,7 +140,7 @@ export function TaskForm({ task, others, isNew, settings, drive, onSave, onDelet
         )}
         <fieldset>
           <legend>{t('task.drive.legend')}</legend>
-          <DriveLink drive={drive} state={link} dispatch={dispatch} view={view} />
+          <DriveLink drive={drive} state={link} dispatch={dispatch} view={view} pages={settings.measure === 'pages'} />
           {draft.driveFolderId && draft.driveStats && (
             <>
               <label className="check">

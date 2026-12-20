@@ -32,7 +32,9 @@ parent). Never commit to, or modify, the parent `kingdom-code` repo.
   persisted (`cantiere.auth.hint.v1`). After a reload the user taps sign-in again.
 - Every token request runs synchronously inside a click. No silent renewal and no request at load or at expiry:
   an expired session keeps the app mounted and shows a banner with a "Sign in again" button.
-- Scopes are exactly `drive.appdata` and `drive.metadata.readonly`, with `include_granted_scopes: false`. Never add another.
+- Scopes are `drive.appdata` and `drive.metadata.readonly`, with `include_granted_scopes: false`. `drive.readonly` is added only
+  when the user presses "Allow reading files" to count PDF pages; the hint then remembers it (`files`), because a token only
+  carries the scopes that were asked for. Never add another.
 - No `VITE_GOOGLE_CLIENT_ID` means local-only mode: the app runs as before with a notice and never loads the Google script.
   The client ID comes from the repo variable `VITE_GOOGLE_CLIENT_ID` at deploy; locally from `.env.local` (see `.env.example`).
   `deploy.yml` fails early when that variable is empty, so production cannot publish in local-only mode; `ci.yml` does not need it.
@@ -67,6 +69,14 @@ parent). Never commit to, or modify, the parent `kingdom-code` repo.
   a condition (`until`, `settle` in `fakeDrive.ts`), not for milliseconds.
 - UI text lives in `src/i18n/messages/en.<area>.ts` and `it.<area>.ts` (spread into `en.ts` / `it.ts`), never inline.
   A progress counter may update the screen often, but polite announcements are throttled (`announce.ts`).
+
+## PDF pages (`pdfPages.ts`, `pdfjs.ts`)
+
+- Only with the `pages` measure does a scan open files, and only PDFs: pdf.js reads the parts of each file it needs
+  through our client. Nothing of the content is kept, only the count, per file and md5, in `cantiere.pages.v1.<account>`.
+- `pdfjs.ts` is the only file that imports pdf.js, loaded on first use. Use the legacy build: older phones need it.
+- A PDF that cannot be opened, and files that are not PDFs, are shown to the user and never silently counted as zero.
+  Any other failure stops the scan and applies nothing.
 
 ## Projects in Drive (`src/sync`)
 

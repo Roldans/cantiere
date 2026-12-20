@@ -4,7 +4,7 @@ import type { authEn } from './en.auth'
 // Strings for the sign-in gate. Spread into it.ts; the key set is checked there against en.ts.
 export const authIt: Record<keyof typeof authEn, Message> = {
   'auth.signin.title': 'Accedi',
-  'auth.signin.intro': 'Accedi con Google per aprire i tuoi cantieri. Cantiere conserva i propri dati in un’area nascosta del tuo Drive. Può vedere nome, dimensione e data dei file presenti nel tuo Drive, ma guarda solo le cartelle che colleghi e non apre mai il contenuto dei file.',
+  'auth.signin.intro': 'Accedi con Google per aprire i tuoi cantieri. Cantiere conserva i propri dati in un’area nascosta del tuo Drive. Può vedere nome, dimensione e data dei file presenti nel tuo Drive, ma guarda solo le cartelle che colleghi e apre i file solo se scegli di contare le pagine dei PDF.',
   'auth.signin.last': 'Ultimo account: {email}',
   'auth.signin.button': 'Accedi con Google',
   'auth.signin.working': 'Accesso in corso…',

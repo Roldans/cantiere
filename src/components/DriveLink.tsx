@@ -3,12 +3,13 @@ import { createPortal } from 'react-dom'
 import { useAuth } from '../auth/useAuth'
 import { driveBlock } from '../drive/availability'
 import { failureKind, ScanLimitError } from '../drive/errors'
-import type { LinkEvent, LinkState } from '../drive/linkDraft'
+import type { LinkEvent, LinkState, Progress } from '../drive/linkDraft'
 import type { DriveService, FolderRef } from '../drive/service'
 import type { Task } from '../model'
 import { useI18n } from '../i18n/useI18n'
 import { DriveFolderPicker } from './DriveFolderPicker'
 import { BLOCK_MESSAGE, failureText } from './driveMessages'
+import { PageNotes } from './PageNotes'
 
 interface Props {
   drive: DriveService
@@ -16,14 +17,16 @@ interface Props {
   dispatch: Dispatch<LinkEvent>
   /** What Save would store, dates included. */
   view: Task
+  /** The project measures pages, so a scan counts them. */
+  pages: boolean
 }
 
 // The link-and-scan part of the task form. The decisions live in drive/linkDraft; this component starts and aborts
 // the real scan. A scan belongs to the form: closing, saving, deleting, unlinking or choosing another folder aborts it.
-export function DriveLink({ drive, state, dispatch, view }: Props) {
+export function DriveLink({ drive, state, dispatch, view, pages }: Props) {
   const { t, fmtStamp, fmtBytes } = useI18n()
   const auth = useAuth()
-  const block = driveBlock(auth)
+  const block = driveBlock(auth, pages)
   const { draft, scan } = state
   const [picking, setPicking] = useState(false)
   const ctrl = useRef<AbortController | null>(null)
@@ -47,9 +50,10 @@ export function DriveLink({ drive, state, dispatch, view }: Props) {
     dispatch(begin(run, Date.now()))
     drive
       .scan(folderId, {
+        pages,
         signal: c.signal,
         onProgress: (p) => {
-          if (!c.signal.aborted) dispatch({ type: 'progress', run, at: Date.now(), files: p.files, bytes: p.bytes })
+          if (!c.signal.aborted) dispatch({ type: 'progress', run, at: Date.now(), files: p.files, bytes: p.bytes, pdf: p.pdf })
         },
       })
       .then(
@@ -79,6 +83,8 @@ export function DriveLink({ drive, state, dispatch, view }: Props) {
   }
 
   const stats = draft.driveStats
+  const progressText = (p: Progress) =>
+    p.pdf ? t('drive.pages.progress', { done: p.pdf.done, count: p.pdf.total }) : t('drive.progress', { count: p.files, size: fmtBytes(p.bytes) })
   return (
     <>
       {linked && stats ? (
@@ -97,14 +103,15 @@ export function DriveLink({ drive, state, dispatch, view }: Props) {
         </p>
       ) : null}
 
+      {linked && stats && pages && !running && <PageNotes stats={stats} />}
       {running && (
         <div className="scan-progress">
-          <span aria-hidden="true">{t('drive.progress', { count: scan.files, size: fmtBytes(scan.bytes) })}</span>
+          <span aria-hidden="true">{progressText(scan)}</span>
           <button type="button" onClick={cancelScan}>{t('drive.scanCancel')}</button>
         </div>
       )}
       <p className="sr-only" role="status">
-        {running ? t('drive.progress', { count: scan.announced.value.files, size: fmtBytes(scan.announced.value.bytes) }) : ''}
+        {running ? progressText(scan.announced.value) : ''}
       </p>
       {scan.phase === 'failed' && <p className="error" role="alert">{failureText(t, scan.kind, scan.limit, Boolean(draft.driveStats))}</p>}
 
@@ -115,8 +122,8 @@ export function DriveLink({ drive, state, dispatch, view }: Props) {
         </button>
         {linked && <button type="button" disabled={block !== null || running} onClick={() => startScan(draft.driveFolderId as string, (run, at) => ({ type: 'rescan', run, at }))}>{t('drive.rescan')}</button>}
         {linked && <button type="button" className="link" onClick={unlink}>{t('drive.unlink')}</button>}
-        {block === 'scope' && (
-          <button type="button" className="primary" disabled={auth.busy || auth.gis !== 'ready'} onClick={() => auth.signIn({ consent: true })}>{t('drive.grant')}</button>
+        {(block === 'scope' || block === 'files') && (
+          <button type="button" className="primary" disabled={auth.busy || auth.gis !== 'ready'} onClick={() => auth.signIn({ consent: true, files: pages })}>{t(pages ? 'drive.grantFiles' : 'drive.grant')}</button>
         )}
       </div>
       <p className="muted drive-note">{t('drive.note')}</p>

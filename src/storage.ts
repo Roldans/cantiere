@@ -70,8 +70,12 @@ function normalizeTask(raw: unknown, used: Set<string>, r: Report): Task | null 
   const s = raw.driveStats
   if (isObj(s) && typeof s.fileCount === 'number' && s.fileCount >= 0 && Number.isFinite(s.fileCount)
     && typeof s.totalBytes === 'number' && s.totalBytes >= 0 && Number.isFinite(s.totalBytes)) {
-    task.driveStats = { ...without(s, ['fileCount', 'totalBytes', 'checkedAt']), fileCount: s.fileCount, totalBytes: s.totalBytes, checkedAt: typeof s.checkedAt === 'string' ? s.checkedAt : '' }
+    task.driveStats = { ...without(s, ['fileCount', 'totalBytes', 'checkedAt', 'pdf']), fileCount: s.fileCount, totalBytes: s.totalBytes, checkedAt: typeof s.checkedAt === 'string' ? s.checkedAt : '' }
     if (typeof s.checkedAt !== 'string') r.lost = true
+    const pdf = s.pdf
+    if (isObj(pdf) && [pdf.pages, pdf.files, pdf.unreadable].every((n) => Number.isSafeInteger(n) && (n as number) >= 0)) {
+      task.driveStats.pdf = { pages: pdf.pages as number, files: pdf.files as number, unreadable: pdf.unreadable as number }
+    } else if (pdf !== undefined) r.lost = true
   } else if (s !== undefined) r.lost = true
   if (typeof raw.notes === 'string') task.notes = raw.notes
   else if (raw.notes !== undefined) r.lost = true
@@ -125,7 +129,10 @@ function normalize(raw: unknown): { projects: Project[]; lost: boolean } {
     if (isObj(p.settings)) {
       project.settings = sanitizeSettings(p.settings)
       const clean = project.settings as unknown as Record<string, unknown>
-      if (Object.keys(p.settings).some((k) => !same(clean[k], p.settings && (p.settings as Record<string, unknown>)[k]))) r.lost = true
+      const raw = p.settings
+      // A rate for a measure added later is a routine default, not a loss: only what was stored is compared.
+      const kept = (k: string) => (k === 'ratePerDay' && isObj(raw[k]) ? Object.fromEntries(Object.entries(clean[k] as object).filter(([m]) => m in (raw[k] as object))) : clean[k])
+      if (Object.keys(raw).some((k) => !same(kept(k), raw[k]))) r.lost = true
     } else if (p.settings !== undefined) r.lost = true
     out.push(project)
   }

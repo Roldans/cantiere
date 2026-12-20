@@ -31,6 +31,8 @@ export interface RequestOptions {
   body?: string | null
   headers?: Record<string, string>
   signal?: AbortSignal
+  /** For a large body; defaults to the client's own timeout. */
+  timeoutMs?: number
   /** Safe to repeat. Defaults to true for every method except POST. */
   idempotent?: boolean
 }
@@ -54,6 +56,8 @@ export interface DriveClient {
   requestJson(opts: RequestOptions): Promise<unknown>
   /** The body as text (for alt=media downloads). Timeout and abort cover the body too. */
   requestText(opts: RequestOptions): Promise<string>
+  /** The body as bytes, for parts of a file. Timeout and abort cover the body too. */
+  requestBytes(opts: RequestOptions): Promise<Uint8Array>
 }
 
 // Per-second limits: worth retrying after a wait.
@@ -125,25 +129,28 @@ export function createDriveClient(deps: DriveClientDeps): DriveClient {
   const withoutAuthorization = (headers: Record<string, string> | undefined) =>
     Object.fromEntries(Object.entries(headers ?? {}).filter(([k]) => k.toLowerCase() !== 'authorization'))
 
+  type BodyKind = 'json' | 'text' | 'bytes'
   interface Attempt {
+    json?: unknown
     text?: string
+    bytes?: Uint8Array
     retryAfter: number | null
     error?: Error
   }
 
   /** Reads a body, giving up the moment the attempt is aborted, even if the stream itself never ends. */
-  const readBody = (res: Response, signal: AbortSignal): Promise<string> =>
-    new Promise<string>((resolve, reject) => {
+  const readBody = <T>(res: Response, read: () => Promise<T>, signal: AbortSignal): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
       const onAbort = () => {
         reject(new Error('aborted'))
         res.body?.cancel().catch(() => undefined)
       }
       if (signal.aborted) return onAbort()
       signal.addEventListener('abort', onAbort, { once: true })
-      res.text().then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+      read().then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
     })
 
-  async function once(o: RequestOptions, json: boolean): Promise<Attempt & { json?: unknown }> {
+  async function once(o: RequestOptions, kind: BodyKind): Promise<Attempt> {
     if (o.signal?.aborted) throw new DriveAbortError()
     const url = buildUrl(o)
     const token = deps.getToken()
@@ -155,7 +162,7 @@ export function createDriveClient(deps: DriveClientDeps): DriveClient {
     const handle = deps.setTimer(() => {
       timedOut = true
       ctrl.abort()
-    }, timeoutMs)
+    }, o.timeoutMs ?? timeoutMs)
     const cut = (): Attempt => {
       if (o.signal?.aborted) throw new DriveAbortError()
       return { retryAfter: null, error: new DriveNetworkError(timedOut) }
@@ -177,9 +184,10 @@ export function createDriveClient(deps: DriveClientDeps): DriveClient {
         res.body?.cancel().catch(() => undefined)
         throw new AuthExpiredError()
       }
-      let text: string
+      let text = ''
       try {
-        text = await readBody(res, ctrl.signal)
+        if (res.ok && kind === 'bytes') return { bytes: new Uint8Array(await readBody(res, () => res.arrayBuffer(), ctrl.signal)), retryAfter: null }
+        text = await readBody(res, () => res.text(), ctrl.signal)
       } catch {
         return cut()
       }
@@ -190,7 +198,7 @@ export function createDriveClient(deps: DriveClientDeps): DriveClient {
           error: new DriveHttpError(res.status, facts.reason, kindOf(res.status, facts)),
         }
       }
-      if (!json) return { text, retryAfter: null }
+      if (kind === 'text') return { text, retryAfter: null }
       try {
         return { json: JSON.parse(text), retryAfter: null }
       } catch {
@@ -205,11 +213,11 @@ export function createDriveClient(deps: DriveClientDeps): DriveClient {
   const retriable = (e: Error) =>
     e instanceof DriveNetworkError || (e instanceof DriveHttpError && (e.kind === 'rate' || e.kind === 'server'))
 
-  async function run(o: RequestOptions, json: boolean): Promise<Attempt & { json?: unknown }> {
+  async function run(o: RequestOptions, kind: BodyKind): Promise<Attempt> {
     const idempotent = o.idempotent ?? (o.method ?? 'GET').toUpperCase() !== 'POST'
     const attempts = idempotent ? maxAttempts : 1
     for (let n = 1; ; n++) {
-      const a = await once(o, json)
+      const a = await once(o, kind)
       if (!a.error) return a
       if (n >= attempts || !retriable(a.error)) throw a.error
       const wait = Math.max(backoffMs(n, deps.random()), Math.min(a.retryAfter ?? 0, RETRY_AFTER_CAP_MS))
@@ -219,8 +227,9 @@ export function createDriveClient(deps: DriveClientDeps): DriveClient {
   }
 
   return {
-    requestJson: async (o) => (await run(o, true)).json,
-    requestText: async (o) => (await run(o, false)).text as string,
+    requestJson: async (o) => (await run(o, 'json')).json,
+    requestText: async (o) => (await run(o, 'text')).text as string,
+    requestBytes: async (o) => (await run(o, 'bytes')).bytes as Uint8Array,
   }
 }
 

@@ -29,12 +29,12 @@ describe('resolveSettings', () => {
     const s = resolveSettings({ settings: { measure: 'fileCount', minDays: 3 } })
     expect(s.measure).toBe('fileCount')
     expect(s.minDays).toBe(3)
-    expect(s.ratePerDay).toEqual({ size: 20, fileCount: 20 })
+    expect(s.ratePerDay).toEqual({ size: 20, fileCount: 20, pages: 10 })
   })
   it('sanitises bad values', () => {
-    const bad = { measure: 'pages', calendar: 'x', rounding: 7, minDays: 0.5, ratePerDay: { size: -1, fileCount: NaN } }
+    const bad = { measure: 'words', calendar: 'x', rounding: 7, minDays: 0.5, ratePerDay: { size: -1, fileCount: NaN } }
     expect(resolveSettings({ settings: bad as never })).toEqual(DEFAULT_SETTINGS)
     expect(resolveSettings({ settings: { minDays: 2.5 } }).minDays).toBe(1)
-    expect(resolveSettings({ settings: { ratePerDay: { size: 0, fileCount: 5 } } }).ratePerDay).toEqual({ size: 20, fileCount: 5 })
+    expect(resolveSettings({ settings: { ratePerDay: { size: 0, fileCount: 5 } as never } }).ratePerDay).toEqual({ size: 20, fileCount: 5, pages: 10 })
   })
 })

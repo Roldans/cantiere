@@ -1,9 +1,20 @@
 // Core data model. Dates are ISO calendar days ("YYYY-MM-DD"), inclusive on both ends.
 
+/** Filled only by a scan made while the project measures pages. */
+export interface PdfStats {
+  /** Pages of the PDFs that could be opened. */
+  pages: number
+  /** PDFs in the folder, opened or not. */
+  files: number
+  /** PDFs that could not be opened, so their pages are missing from `pages`. */
+  unreadable: number
+}
+
 export interface DriveStats {
   fileCount: number
   totalBytes: number
   checkedAt: string // ISO timestamp of the last Drive scan
+  pdf?: PdfStats
 }
 
 export interface Task {
@@ -23,17 +34,17 @@ export interface Task {
   rateOverride?: Partial<Record<Measure, number>>
 }
 
-export type Measure = 'size' | 'fileCount'
+export type Measure = 'size' | 'fileCount' | 'pages'
 export type CalendarMode = 'working' | 'calendar'
 export type Rounding = 'up' | 'nearest' | 'down'
 
-export const MEASURES: readonly Measure[] = ['size', 'fileCount']
+export const MEASURES: readonly Measure[] = ['size', 'fileCount', 'pages']
 export const CALENDAR_MODES: readonly CalendarMode[] = ['working', 'calendar']
 export const ROUNDINGS: readonly Rounding[] = ['up', 'nearest', 'down']
 
 export interface DurationSettings {
   measure: Measure
-  ratePerDay: Record<Measure, number> // size: MB per day; fileCount: files per day
+  ratePerDay: Record<Measure, number> // size: MB per day; fileCount: files per day; pages: PDF pages per day
   calendar: CalendarMode
   rounding: Rounding
   minDays: number
@@ -41,7 +52,7 @@ export interface DurationSettings {
 
 export const DEFAULT_SETTINGS: DurationSettings = {
   measure: 'size',
-  ratePerDay: { size: 20, fileCount: 20 },
+  ratePerDay: { size: 20, fileCount: 20, pages: 10 },
   calendar: 'working',
   rounding: 'up',
   minDays: 1,
@@ -62,6 +73,7 @@ export function sanitizeSettings(raw: unknown): DurationSettings {
     ratePerDay: {
       size: isValidRate(rates.size) ? rates.size : DEFAULT_SETTINGS.ratePerDay.size,
       fileCount: isValidRate(rates.fileCount) ? rates.fileCount : DEFAULT_SETTINGS.ratePerDay.fileCount,
+      pages: isValidRate(rates.pages) ? rates.pages : DEFAULT_SETTINGS.ratePerDay.pages,
     },
     calendar: pick(r.calendar, CALENDAR_MODES, DEFAULT_SETTINGS.calendar),
     rounding: pick(r.rounding, ROUNDINGS, DEFAULT_SETTINGS.rounding),

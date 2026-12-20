@@ -1,4 +1,6 @@
 import { abortableSleep, createDriveClient, type DriveClient } from './client'
+import { browserPdfCounter } from './pdfjs'
+import { createPageSource } from './pdfPages'
 import { createDriveService, type DriveService } from './service'
 
 interface TokenSource {
@@ -22,6 +24,15 @@ export function createBrowserClient(auth: TokenSource): DriveClient {
   })
 }
 
-export function createBrowserDrive(auth: TokenSource): DriveService {
-  return createDriveService(createBrowserClient(auth), { now: () => Date.now() })
+function browserStorage(): Storage | null {
+  try {
+    return localStorage
+  } catch {
+    return null
+  }
+}
+
+export function createBrowserDrive(auth: TokenSource, account: string): DriveService {
+  const client = createBrowserClient(auth)
+  return createDriveService(client, { now: () => Date.now(), pages: createPageSource(client, browserPdfCounter, browserStorage(), account) })
 }

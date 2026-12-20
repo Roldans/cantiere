@@ -355,7 +355,7 @@ describe('coming back to an open page', () => {
     const drive = withProjects(project('p1'))
     const d = device(drive)
     await d.open()
-    const text = JSON.stringify({ format: 'cantiere-projects', version: 2, projects: [] })
+    const text = JSON.stringify({ format: 'cantiere-projects', version: 99, projects: [] })
     drive.put(FILE_NAME, text)
     d.sync.update(rename('Old app'))
     await d.saved()

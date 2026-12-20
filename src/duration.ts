@@ -42,10 +42,11 @@ export function workingDaysBetween(a: string, b: string): number {
   return count
 }
 
-/** MB for 'size', file count for 'fileCount'; null when the folder has not been scanned. */
+/** MB, files or PDF pages; null when the folder has not been scanned, or its pages were never counted. */
 export function measureValue(task: Pick<Task, 'driveStats'>, measure: Measure): number | null {
   const s = task.driveStats
   if (!s) return null
+  if (measure === 'pages') return s.pdf ? s.pdf.pages : null
   return measure === 'size' ? s.totalBytes / BYTES_PER_MB : s.fileCount
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { gateView } from './gate'
-import { SCOPE_APPDATA, SCOPE_METADATA, SCOPES } from './config'
+import { SCOPE_APPDATA, SCOPE_FILES, SCOPE_METADATA, SCOPES, SCOPES_WITH_FILES } from './config'
 import type { Oauth2Api, TokenClientConfig, TokenResponse } from './gis'
 import { HINT_KEY, readHint, type HintStore } from './hint'
 import { createAuth, type Auth, type AuthSnapshot } from './session'
@@ -210,6 +210,35 @@ describe('sign-in', () => {
     h.respond(h.attempts.length - 1, { access_token: TOKEN, expires_in: 3599, scope: BOTH })
     await flush()
     expect(h.auth.getSnapshot()).toMatchObject({ status: 'signedIn', canReadFolders: true, accountKey: key })
+  })
+  it('asks to read files only when told to, then remembers it for that account', async () => {
+    const h = setup()
+    await h.ready()
+    await h.signInOk()
+    expect(h.auth.getSnapshot()).toMatchObject({ canReadFolders: true, canReadFiles: false })
+    h.auth.signIn({ consent: true, files: true })
+    expect(h.attempts.at(-1)!.config.scope).toBe(SCOPES_WITH_FILES)
+    h.respond(h.attempts.length - 1, { access_token: TOKEN, expires_in: 3599, scope: SCOPES_WITH_FILES })
+    await flush()
+    expect(h.auth.getSnapshot()).toMatchObject({ canReadFiles: true, hint: { files: true } })
+    h.auth.signIn()
+    expect(h.attempts.at(-1)!.config.scope).toBe(SCOPES_WITH_FILES)
+    h.auth.cancel()
+    h.auth.signIn({ chooseAccount: true })
+    expect(h.attempts.at(-1)!.config.scope).toBe(SCOPES)
+    h.auth.cancel()
+    h.auth.signOut()
+    expect(h.auth.getSnapshot()).toMatchObject({ canReadFiles: false, hint: null })
+  })
+  it('an unticked file box keeps the session without file access, and stops asking', async () => {
+    const h = setup()
+    await h.ready()
+    h.auth.signIn({ files: true })
+    h.respond(0, { access_token: TOKEN, expires_in: 3599, scope: BOTH })
+    await flush()
+    expect(h.auth.getSnapshot()).toMatchObject({ status: 'signedIn', canReadFolders: true, canReadFiles: false })
+    expect(h.auth.getSnapshot().hint).not.toHaveProperty('files')
+    expect(SCOPES).not.toContain(SCOPE_FILES)
   })
   it('hands the token only to the account that is signed in', async () => {
     const h = setup()

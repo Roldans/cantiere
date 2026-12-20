@@ -13,6 +13,13 @@ describe('hint', () => {
     expect(JSON.parse(s.data.get(HINT_KEY)!)).toEqual({ permissionId: 'p1', email: 'a@example.test' })
     expect(readHint(s)).toEqual({ permissionId: 'p1', email: 'a@example.test' })
   })
+  it('keeps that the account allowed reading files, and only a real yes', () => {
+    const s = memory()
+    writeHint(s, { permissionId: 'p', email: 'e', files: true })
+    expect(readHint(s)).toEqual({ permissionId: 'p', email: 'e', files: true })
+    s.data.set(HINT_KEY, '{"permissionId":"p","email":"e","files":"yes"}')
+    expect(readHint(s)).toEqual({ permissionId: 'p', email: 'e' })
+  })
   it('ignores corrupt or incomplete values', () => {
     for (const raw of ['{', 'null', '[]', '"x"', '{}', '{"permissionId":"p"}', '{"email":"e"}', '{"permissionId":"","email":"e"}', '{"permissionId":1,"email":"e"}']) {
       const s = memory()

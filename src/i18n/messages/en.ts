@@ -30,6 +30,11 @@ export const en = {
   'toolbar.delete': 'Delete',
   'hint.byCount': 'Tasks linked to a Drive folder last longer when the folder holds more files.',
   'hint.bySize': 'Tasks linked to a Drive folder last longer when the folder is larger.',
+  'hint.byPages': 'Tasks linked to a Drive folder last longer when its PDFs have more pages.',
+  'hint.uncounted': {
+    one: 'The pages of {count} linked task are not counted yet. Press "Rescan all folders".',
+    other: 'The pages of {count} linked tasks are not counted yet. Press "Rescan all folders".',
+  },
 
   'gantt.empty': 'No tasks yet. Add the first one to see the chart.',
   'gantt.label': 'Gantt chart',
@@ -58,6 +63,7 @@ export const en = {
   'task.drive.folderDefault': 'Linked folder',
   'task.drive.linked': '{name}: {files}, {size}',
   'task.drive.notScanned': 'Folder not analysed yet: set the dates by hand.',
+  'task.pagesMissing': 'The pages of this folder are not counted yet, so the dates stay as they are. Rescan the folder.',
   'task.fixedDates': 'Fixed dates',
   'task.rate': 'Rate for this task ({perDay})',
   'task.ratePlaceholder': 'Default: {rate}',
@@ -73,12 +79,15 @@ export const en = {
 
   'rate.perDay.size': 'MB per day',
   'rate.perDay.fileCount': 'files per day',
+  'rate.perDay.pages': 'pages per day',
 
   'settings.title': 'Project settings',
   'settings.intro': 'Duration of tasks linked to a Drive folder.',
   'settings.measure': 'Measure',
   'settings.measure.size': 'Size (MB)',
   'settings.measure.fileCount': 'Number of files',
+  'settings.measure.pages': 'PDF pages',
+  'settings.pagesNote': 'To count pages, Cantiere needs your permission to read the files in your Drive. It only opens the PDFs in the folders you link, on this device, and keeps just the number of pages.',
   'settings.rate': 'Default rate ({perDay})',
   'settings.calendar': 'Days',
   'settings.calendar.working': 'Working days (Mon-Fri)',
@@ -120,6 +129,7 @@ export const en = {
   'calc.belowMin': '{value} {valueUnit} / {rate} {rateUnit} per day: below the minimum, so {days} {what} (minimum)',
   'calc.unit.size': 'MB',
   'calc.unit.fileCount': { one: 'file', other: 'files' },
+  'calc.unit.pages': { one: 'page', other: 'pages' },
   'calc.workingDays': { one: 'working day', other: 'working days' },
   'calc.calendarDays': { one: 'calendar day', other: 'calendar days' },
 

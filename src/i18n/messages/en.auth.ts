@@ -1,7 +1,7 @@
 // Strings for the sign-in gate. Spread into en.ts.
 export const authEn = {
   'auth.signin.title': 'Sign in',
-  'auth.signin.intro': 'Sign in with Google to open your projects. Cantiere keeps its own data in a hidden area of your Drive. It can see the names, sizes and dates of the files in your Drive, but it only looks at the folders you link, and it never opens the contents of your files.',
+  'auth.signin.intro': 'Sign in with Google to open your projects. Cantiere keeps its own data in a hidden area of your Drive. It can see the names, sizes and dates of the files in your Drive, but it only looks at the folders you link, and it only opens files if you choose to count PDF pages.',
   'auth.signin.last': 'Last account: {email}',
   'auth.signin.button': 'Sign in with Google',
   'auth.signin.working': 'Signing in…',

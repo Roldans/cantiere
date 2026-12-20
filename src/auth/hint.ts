@@ -5,6 +5,8 @@ export const HINT_KEY = 'cantiere.auth.hint.v1'
 export interface Hint {
   permissionId: string
   email: string
+  /** This account allowed reading files here, so the next sign-in asks for that again (a token only carries what was asked). */
+  files?: true
 }
 
 export type HintStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -20,7 +22,7 @@ export function readHint(store: HintStore | null): Hint | null {
     const o = v as Record<string, unknown>
     const permissionId = text(o.permissionId)
     const email = text(o.email)
-    return permissionId && email ? { permissionId, email } : null
+    return permissionId && email ? { permissionId, email, ...(o.files === true ? { files: true as const } : {}) } : null
   } catch {
     return null
   }
@@ -28,7 +30,7 @@ export function readHint(store: HintStore | null): Hint | null {
 
 export function writeHint(store: HintStore | null, hint: Hint): void {
   try {
-    store?.setItem(HINT_KEY, JSON.stringify({ permissionId: hint.permissionId, email: hint.email }))
+    store?.setItem(HINT_KEY, JSON.stringify({ permissionId: hint.permissionId, email: hint.email, ...(hint.files ? { files: true } : {}) }))
   } catch {
     // Storage unavailable: the next visit just starts without a hint.
   }

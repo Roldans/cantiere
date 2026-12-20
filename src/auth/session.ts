@@ -1,5 +1,5 @@
 import { AccountError, fetchAccount, type Account } from './account'
-import { SCOPE_APPDATA, SCOPE_METADATA, SCOPES } from './config'
+import { SCOPE_APPDATA, SCOPE_FILES, SCOPE_METADATA, SCOPES, SCOPES_WITH_FILES } from './config'
 import { clearHint, readHint, writeHint, type Hint, type HintStore } from './hint'
 import type { Oauth2Api, TokenError, TokenResponse } from './gis'
 
@@ -25,6 +25,8 @@ export interface AuthSnapshot {
   hint: Hint | null
   /** False when the user left the folder-metadata box unticked. Read by #5 to disable the folder UI. */
   canReadFolders: boolean
+  /** The user also allowed reading file contents, needed to count PDF pages. */
+  canReadFiles: boolean
   /** The Google script arrived after the user pressed retry: tell them to press the button again. */
   retryReady: boolean
   /** Changes when the signed-in Google account changes. The app remounts on it, so one account's open forms never carry over to another. */
@@ -46,6 +48,8 @@ export interface SignInOptions {
   chooseAccount?: boolean
   /** Show Google's permission window again, even if the account already agreed. Used to grant a box that was left unticked. */
   consent?: boolean
+  /** Also ask to read file contents. Remembered for the account once granted. */
+  files?: boolean
 }
 
 export interface Auth {
@@ -96,6 +100,7 @@ export function createAuth(deps: AuthDeps): Auth {
     account: null,
     hint: local ? null : readHint(deps.storage),
     canReadFolders: false,
+    canReadFiles: false,
     retryReady: false,
     accountKey: null,
   }
@@ -145,7 +150,8 @@ export function createAuth(deps: AuthDeps): Auth {
     if (typeof access !== 'string' || !access || seconds === null) return fail(id, 'generic')
     const granted = (response.scope ?? '').split(/\s+/)
     if (!granted.includes(SCOPE_APPDATA)) return fail(id, 'scopes')
-    const canReadFolders = granted.includes(SCOPE_METADATA)
+    const canReadFiles = granted.includes(SCOPE_FILES)
+    const canReadFolders = canReadFiles || granted.includes(SCOPE_METADATA)
 
     let account: Account
     const ctrl = new AbortController()
@@ -169,10 +175,10 @@ export function createAuth(deps: AuthDeps): Auth {
 
     token = access
     expiresAt = deps.now() + Math.max(seconds * 1000 - EXPIRY_MARGIN_MS, (seconds * 1000) / 2)
-    const hint = account.email ? { permissionId: account.permissionId, email: account.email } : null
+    const hint: Hint | null = account.email ? { permissionId: account.permissionId, email: account.email, ...(canReadFiles ? { files: true } : {}) } : null
     if (hint) writeHint(deps.storage, hint)
     else clearHint(deps.storage)
-    set({ status: 'signedIn', busy: false, error: null, account, hint, canReadFolders, accountKey: account.permissionId })
+    set({ status: 'signedIn', busy: false, error: null, account, hint, canReadFolders, canReadFiles, accountKey: account.permissionId })
     armTimer()
   }
 
@@ -212,7 +218,7 @@ export function createAuth(deps: AuthDeps): Auth {
     try {
       const client = api.initTokenClient({
         client_id: deps.clientId as string,
-        scope: SCOPES,
+        scope: options.files || hint?.files ? SCOPES_WITH_FILES : SCOPES,
         include_granted_scopes: false,
         callback: (response) => {
           once(() => {
@@ -246,7 +252,7 @@ export function createAuth(deps: AuthDeps): Auth {
     token = null
     expiresAt = 0
     clearHint(deps.storage)
-    set({ status: 'signedOut', busy: false, error: null, account: null, hint: null, canReadFolders: false, retryReady: false, accountKey: null })
+    set({ status: 'signedOut', busy: false, error: null, account: null, hint: null, canReadFolders: false, canReadFiles: false, retryReady: false, accountKey: null })
   }
 
   const getAccessToken = () => (token !== null && deps.now() < expiresAt ? token : null)

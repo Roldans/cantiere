@@ -3,6 +3,7 @@ import { AccountMenu } from './components/AccountMenu'
 import { BLOCK_MESSAGE, failureText } from './components/driveMessages'
 import { Gantt } from './components/Gantt'
 import { ImportSheet } from './components/ImportSheet'
+import { MEASURE_HINT } from './components/measureLabels'
 import { ProjectSettings } from './components/ProjectSettings'
 import { RescanAllSheet } from './components/RescanAllSheet'
 import { LanguageSelector } from './components/LanguageSelector'
@@ -26,7 +27,6 @@ export default function App() {
   const { lang, t } = useI18n()
   const auth = useAuth()
   const drive = useDriveService()
-  const block = driveBlock(auth)
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
   const [showSettings, setShowSettings] = useState(false)
@@ -40,6 +40,11 @@ export default function App() {
   const ready = snapshot.phase === 'ready'
   const setProjects = sync.update
   const current = projects.find((p) => p.id === currentId) ?? projects[0] ?? null
+  const measure = current ? resolveSettings(current).measure : 'size'
+  const countsPages = measure === 'pages'
+  const block = driveBlock(auth, countsPages)
+  const uncounted = countsPages && current ? current.tasks.filter((t) => t.driveFolderId && !t.driveStats?.pdf).length : 0
+  const tellUncounted = uncounted > 0 && block === null
 
   // Proposes moves for the tasks that the saved edit pushed into overlap; opens nothing when there is nothing to say.
   const offerShifts = (projectId: string, saved: Task[], seeds: string[], settings: DurationSettings) => {
@@ -213,10 +218,18 @@ export default function App() {
           <Gantt tasks={current.tasks} dayWidth={ZOOMS[zoom]} onSelect={(task) => setEditing({ task, isNew: false })} />
           {current.tasks.some((t) => t.driveFolderId) && (
             <p className="hint">
-              {t(resolveSettings(current).measure === 'fileCount' ? 'hint.byCount' : 'hint.bySize')}
+              {t(MEASURE_HINT[measure])}
             </p>
           )}
-          {block && current.tasks.some((t) => t.driveFolderId) && <p className="hint">{t(BLOCK_MESSAGE[block])}</p>}
+          {tellUncounted && <p className="hint">{t('hint.uncounted', { count: uncounted })}</p>}
+          {block && current.tasks.some((t) => t.driveFolderId) && (
+            <p className="hint">
+              {t(BLOCK_MESSAGE[block])}{' '}
+              {block === 'files' && (
+                <button disabled={auth.busy || auth.gis !== 'ready'} onClick={() => auth.signIn({ consent: true, files: true })}>{t('drive.grantFiles')}</button>
+              )}
+            </p>
+          )}
         </main>
       )}
 
@@ -233,7 +246,7 @@ export default function App() {
         />
       )}
       {ready && snapshot.offer.length > 0 && <ImportSheet projects={snapshot.offer} onAnswer={(add) => sync.answerOffer(add)} />}
-      {rescanning && <RescanAllSheet drive={drive} tasks={rescanning.tasks} onFinish={finishRescanAll} />}
+      {rescanning && <RescanAllSheet drive={drive} tasks={rescanning.tasks} pages={countsPages} onFinish={finishRescanAll} />}
       {shift && current && shift.projectId === current.id && (
         <ShiftSheet moves={shift.moves} blockedNames={shift.blockedNames} completedNames={shift.completedNames} heldNames={shift.heldNames} onApply={applyPlan} onClose={() => setShift(null)} />
       )}

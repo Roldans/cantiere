@@ -31,6 +31,11 @@ export const it: Record<MessageKey, Message> = {
   'toolbar.delete': 'Elimina',
   'hint.byCount': 'Le attività collegate a una cartella di Drive durano di più quando la cartella contiene più file.',
   'hint.bySize': 'Le attività collegate a una cartella di Drive durano di più quando la cartella pesa di più.',
+  'hint.byPages': 'Le attività collegate a una cartella di Drive durano di più quando i suoi PDF hanno più pagine.',
+  'hint.uncounted': {
+    one: 'Le pagine di {count} attività collegata non sono ancora state contate. Premi "Riesamina tutte le cartelle".',
+    other: 'Le pagine di {count} attività collegate non sono ancora state contate. Premi "Riesamina tutte le cartelle".',
+  },
 
   'gantt.empty': 'Nessuna attività. Aggiungi la prima per vedere il diagramma.',
   'gantt.label': 'Diagramma di Gantt',
@@ -59,6 +64,7 @@ export const it: Record<MessageKey, Message> = {
   'task.drive.folderDefault': 'Cartella collegata',
   'task.drive.linked': '{name}: {files}, {size}',
   'task.drive.notScanned': 'Cartella non ancora analizzata: le date si impostano a mano.',
+  'task.pagesMissing': 'Le pagine di questa cartella non sono ancora state contate, quindi le date restano come sono. Riesamina la cartella.',
   'task.fixedDates': 'Date fisse',
   'task.rate': 'Ritmo per questa attività ({perDay})',
   'task.ratePlaceholder': 'Predefinito: {rate}',
@@ -74,12 +80,15 @@ export const it: Record<MessageKey, Message> = {
 
   'rate.perDay.size': 'MB al giorno',
   'rate.perDay.fileCount': 'file al giorno',
+  'rate.perDay.pages': 'pagine al giorno',
 
   'settings.title': 'Impostazioni del cantiere',
   'settings.intro': 'Durata delle attività collegate a una cartella di Drive.',
   'settings.measure': 'Misura',
   'settings.measure.size': 'Dimensione (MB)',
   'settings.measure.fileCount': 'Numero di file',
+  'settings.measure.pages': 'Pagine dei PDF',
+  'settings.pagesNote': 'Per contare le pagine, Cantiere ha bisogno del tuo permesso di leggere i file del tuo Drive. Apre solo i PDF delle cartelle che colleghi, su questo dispositivo, e conserva soltanto il numero di pagine.',
   'settings.rate': 'Ritmo predefinito ({perDay})',
   'settings.calendar': 'Giorni',
   'settings.calendar.working': 'Lavorativi (lun-ven)',
@@ -121,6 +130,7 @@ export const it: Record<MessageKey, Message> = {
   'calc.belowMin': '{value} {valueUnit} / {rate} {rateUnit} al giorno: meno del minimo, quindi {days} {what} (minimo)',
   'calc.unit.size': 'MB',
   'calc.unit.fileCount': { one: 'file', other: 'file' },
+  'calc.unit.pages': { one: 'pagina', other: 'pagine' },
   'calc.workingDays': { one: 'giorno lavorativo', other: 'giorni lavorativi' },
   'calc.calendarDays': { one: 'giorno di calendario', other: 'giorni di calendario' },
 

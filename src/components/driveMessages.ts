@@ -31,4 +31,5 @@ export const BLOCK_MESSAGE: Record<DriveBlock, MessageKey> = {
   signedOut: 'drive.block.signedOut',
   expired: 'drive.block.expired',
   scope: 'drive.block.scope',
+  files: 'drive.block.files',
 }

@@ -20,6 +20,16 @@ export const driveIt: Record<keyof typeof driveEn, Message> = {
   'drive.block.expired': 'La sessione è scaduta. Premi "Accedi di nuovo" in alto, poi riprova.',
   'drive.block.scope': 'L’accesso alle cartelle non è stato concesso. Premi il pulsante e lascia selezionate entrambe le caselle nella finestra di Google.',
   'drive.grant': 'Concedi l’accesso alle cartelle',
+  'drive.block.files': 'Per contare le pagine dei PDF serve il tuo permesso di leggere i file. Premi il pulsante e lascia selezionate tutte le caselle nella finestra di Google.',
+  'drive.grantFiles': 'Consenti la lettura dei file',
+  'drive.pages.progress': { one: 'Conteggio delle pagine… {done} di {count} PDF', other: 'Conteggio delle pagine… {done} di {count} PDF' },
+  'drive.pages.total': { one: '{count} pagina di PDF', other: '{count} pagine di PDF' },
+  'drive.pages.missing': 'Le pagine di questa cartella non sono ancora state contate.',
+  'drive.pages.unreadable': {
+    one: '{count} PDF non si può aprire (danneggiato, protetto o senza accesso), quindi le sue pagine non sono incluse.',
+    other: '{count} PDF non si possono aprire (danneggiati, protetti o senza accesso), quindi le loro pagine non sono incluse.',
+  },
+  'drive.pages.others': { one: '{count} file non è un PDF e non è incluso.', other: '{count} file non sono PDF e non sono inclusi.' },
 
   'drive.err.cancelled': 'Analisi annullata.',
   'drive.err.auth': 'La sessione è scaduta durante l’analisi. Accedi di nuovo e riesamina.',

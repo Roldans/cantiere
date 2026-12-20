@@ -17,6 +17,16 @@ export const driveEn = {
   'drive.block.expired': 'Your session has expired. Press "Sign in again" at the top, then try again.',
   'drive.block.scope': 'Folder access was not granted. Press the button and keep both boxes ticked in the Google window.',
   'drive.grant': 'Grant folder access',
+  'drive.block.files': 'Counting PDF pages needs your permission to read files. Press the button and keep all the boxes ticked in the Google window.',
+  'drive.grantFiles': 'Allow reading files',
+  'drive.pages.progress': { one: 'Counting pages… {done} of {count} PDF', other: 'Counting pages… {done} of {count} PDFs' },
+  'drive.pages.total': { one: '{count} PDF page', other: '{count} PDF pages' },
+  'drive.pages.missing': 'The pages of this folder are not counted yet.',
+  'drive.pages.unreadable': {
+    one: '{count} PDF could not be opened (damaged, protected or without access), so its pages are not included.',
+    other: '{count} PDFs could not be opened (damaged, protected or without access), so their pages are not included.',
+  },
+  'drive.pages.others': { one: '{count} file is not a PDF and is not included.', other: '{count} files are not PDFs and are not included.' },
 
   'drive.err.cancelled': 'Scan cancelled.',
   'drive.err.auth': 'Your session expired during the scan. Sign in again, then rescan.',

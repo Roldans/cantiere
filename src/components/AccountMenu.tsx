@@ -5,7 +5,7 @@ import { panelOffset } from './panelPosition'
 
 // A disclosure: the button toggles a panel of two actions. No menu roles, so no menu keyboard model is promised.
 // While a sheet is open the whole menu is hidden (see index.css), so a form's draft cannot be lost through it.
-export function AccountMenu() {
+export function AccountMenu({ unsent }: { unsent: boolean }) {
   const { t } = useI18n()
   const { status, account, hint, busy, gis, signIn, signOut } = useAuth()
   const [open, setOpen] = useState(false)
@@ -54,6 +54,7 @@ export function AccountMenu() {
   const run = (action: () => void) => {
     setOpen(false)
     trigger.current?.focus()
+    if (unsent && !window.confirm(t('sync.leave'))) return
     action()
   }
   return (

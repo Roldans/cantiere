@@ -1,7 +1,6 @@
 import { isIsoDay, isValidRate, MEASURES, newId, sanitizeSettings, type Measure, type Project, type Task } from './model'
 
-// Storage seam. Today: this browser only. Next: Google Drive appDataFolder as the source of truth,
-// with this local copy kept as a fast-start cache.
+// This browser's own store: used in local-only mode, and read once to offer its projects to Drive (see src/sync).
 
 export interface ProjectStore {
   load(): Promise<Project[]>

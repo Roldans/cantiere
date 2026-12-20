@@ -62,6 +62,8 @@ export interface Auth {
   signOut(): void
   /** The token while it is valid, else null. Seam for the Drive calls in later issues. */
   getAccessToken(): string | null
+  /** The same, but only while that Google account is the one signed in. For writes that belong to one account. */
+  tokenFor(accountKey: string): string | null
   /** A Drive call came back 401: the session is over until the user signs in again. */
   reportUnauthorized(): void
   /** Moves a signed-in session to expired when its time is up. Called on a timer and when the page becomes visible. */
@@ -247,6 +249,8 @@ export function createAuth(deps: AuthDeps): Auth {
     set({ status: 'signedOut', busy: false, error: null, account: null, hint: null, canReadFolders: false, retryReady: false, accountKey: null })
   }
 
+  const getAccessToken = () => (token !== null && deps.now() < expiresAt ? token : null)
+
   return {
     getSnapshot: () => snap,
     subscribe(listener) {
@@ -260,7 +264,8 @@ export function createAuth(deps: AuthDeps): Auth {
       if (snap.error) set({ error: null })
     },
     signOut,
-    getAccessToken: () => (token !== null && deps.now() < expiresAt ? token : null),
+    getAccessToken,
+    tokenFor: (accountKey) => (snap.accountKey === accountKey ? getAccessToken() : null),
     reportUnauthorized() {
       if (snap.status === 'signedIn') expire()
     },

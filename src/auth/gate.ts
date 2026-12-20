@@ -4,8 +4,8 @@ export interface GateView {
   /**
    * Mount the app. False means the sign-in screen only: no project component is rendered by the app.
    * This is a screen gate, not access control: projects live in this browser's storage and anyone with the device
-   * can read them. resolveLang reads the stored projects once at startup, only to pick the language, before this
-   * gate renders. Until #9, projects on the device are shared between Google accounts.
+   * can read them. Each Google account has its own copy. resolveLang reads the projects saved before Drive once at
+   * startup, only to pick the language, before this gate renders.
    */
   showApp: boolean
   notice: 'local' | 'expired' | null

@@ -8,6 +8,7 @@ export interface AuthContextValue extends AuthSnapshot {
   signOut: Auth['signOut']
   /** Token while valid, else null. For the Drive calls of later issues; never store it. */
   getAccessToken: Auth['getAccessToken']
+  tokenFor: Auth['tokenFor']
   reportUnauthorized: Auth['reportUnauthorized']
 }
 

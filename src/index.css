@@ -120,6 +120,12 @@ button.danger, .danger { color: var(--conflict); }
 .rescan-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: .9rem; color: var(--ink); }
 .rescan-note p { margin: 0; flex: 1 1 14rem; overflow-wrap: anywhere; }
 
+/* Where the projects are saved */
+.sync-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: -6px 0 10px; font-size: .8rem; color: var(--muted); }
+.sync-status.failed { color: var(--conflict); font-size: .9rem; }
+.sync-status.failed span { overflow-wrap: anywhere; }
+main[inert] { opacity: .6; }
+
 /* Sign-in gate */
 .signin { max-width: 560px; margin-inline: auto; }
 .signin p { margin: 0 0 12px; }

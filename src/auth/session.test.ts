@@ -211,6 +211,17 @@ describe('sign-in', () => {
     await flush()
     expect(h.auth.getSnapshot()).toMatchObject({ status: 'signedIn', canReadFolders: true, accountKey: key })
   })
+  it('hands the token only to the account that is signed in', async () => {
+    const h = setup()
+    await h.ready()
+    expect(h.auth.tokenFor('perm-1')).toBeNull()
+    await h.signInOk()
+    const key = h.auth.getSnapshot().accountKey as string
+    expect(h.auth.tokenFor(key)).toBe(TOKEN)
+    expect(h.auth.tokenFor('someone-else')).toBeNull()
+    h.auth.signOut()
+    expect(h.auth.tokenFor(key)).toBeNull()
+  })
   it('a cancelled folder-access attempt leaves the live session as it was', async () => {
     const h = setup()
     await h.ready()

@@ -2,11 +2,13 @@ import type { MessageKey } from '../index'
 import type { Message } from '../types'
 import { authIt } from './it.auth'
 import { driveIt } from './it.drive'
+import { syncIt } from './it.sync'
 
 // Every key of en.ts is required here: a missing or extra key fails `tsc -b`.
 export const it: Record<MessageKey, Message> = {
   ...authIt,
   ...driveIt,
+  ...syncIt,
   'language.label': 'Lingua',
 
   'project.selectLabel': 'Cantiere',

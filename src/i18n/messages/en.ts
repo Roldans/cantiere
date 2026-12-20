@@ -1,11 +1,13 @@
 import { authEn } from './en.auth'
 import { driveEn } from './en.drive'
+import { syncEn } from './en.sync'
 
 // Source of truth for the message keys and their placeholders. Add a new string here first,
 // then to every other language file (the type checker and the parity test insist on it).
 export const en = {
   ...authEn,
   ...driveEn,
+  ...syncEn,
   'language.label': 'Language',
 
   'project.selectLabel': 'Project',

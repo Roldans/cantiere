@@ -22,8 +22,8 @@ parent). Never commit to, or modify, the parent `kingdom-code` repo.
 
 - Without a session the app shows only the sign-in screen (language selector included) and does not render the app.
   This is a screen gate, not access control: projects live in this browser's storage and anyone with the device can
-  read them. `resolveLang` reads the stored projects once at startup, only to pick the language. Until #9, projects on
-  the device are shared between Google accounts. Code lives in `src/auth/` (pure, injected deps) plus `Gate`,
+  read them. `resolveLang` reads the stored projects once at startup, only to pick the language. Each Google
+  account has its own copy on the device. Code lives in `src/auth/` (pure, injected deps) plus `Gate`,
   `SignInScreen`, `AccountMenu` and `SessionBanner` in `src/components/`.
 - While a sign-in attempt is open, `signIn` does nothing and the screen offers Cancel (a popup may never call back).
   "Use another account" keeps the current session until the new account arrives; cancel or failure leaves it untouched.
@@ -67,6 +67,18 @@ parent). Never commit to, or modify, the parent `kingdom-code` repo.
   a condition (`until`, `settle` in `fakeDrive.ts`), not for milliseconds.
 - UI text lives in `src/i18n/messages/en.<area>.ts` and `it.<area>.ts` (spread into `en.ts` / `it.ts`), never inline.
   A progress counter may update the screen often, but polite announcements are throttled (`announce.ts`).
+
+## Projects in Drive (`src/sync`)
+
+- Projects live in `cantiere-projects.json` in the user's appDataFolder, with one previous version in `.bak`. The app
+  needs a connection: until Drive answers, the device's copy (`cantiere.cache.v1.<account>`) is shown but cannot be edited.
+- Last edit wins, for the whole file. The `.bak` is written before the first save of a session and before replacing a
+  version this device has not seen; if that fails, nothing is overwritten. Coming back to the page looks for a newer version.
+- An edit is in the device's copy at once, marked unsent until Drive confirms it, and sent on the next visit if needed.
+- A file that is unreadable or from a newer app version is never overwritten. Raise `VERSION` in `document.ts` when an
+  older app could damage the new format.
+- Saves use `tokenFor(account)`, never `getAccessToken`, so one account's projects cannot reach another account's Drive.
+- `cantiere.projects.v1` is the store of local-only mode and the source of the one-time import. Never delete it.
 
 ## Commands
 

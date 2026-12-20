@@ -1,11 +1,16 @@
-import { abortableSleep, createDriveClient } from './client'
+import { abortableSleep, createDriveClient, type DriveClient } from './client'
 import { createDriveService, type DriveService } from './service'
 
-/** A Drive service wired to the page's own fetch, timers and clock. */
-export function createBrowserDrive(auth: { getToken: () => string | null; onUnauthorized: () => void }): DriveService {
+interface TokenSource {
+  getToken: () => string | null
+  onUnauthorized: () => void
+}
+
+/** A Drive client wired to the page's own fetch, timers and clock. */
+export function createBrowserClient(auth: TokenSource): DriveClient {
   const setTimer = (fn: () => void, ms: number) => window.setTimeout(fn, ms)
   const clearTimer = (h: unknown) => window.clearTimeout(h as number)
-  const client = createDriveClient({
+  return createDriveClient({
     fetch: (...args) => fetch(...args),
     getToken: auth.getToken,
     onUnauthorized: auth.onUnauthorized,
@@ -15,5 +20,8 @@ export function createBrowserDrive(auth: { getToken: () => string | null; onUnau
     setTimer,
     clearTimer,
   })
-  return createDriveService(client, { now: () => Date.now() })
+}
+
+export function createBrowserDrive(auth: TokenSource): DriveService {
+  return createDriveService(createBrowserClient(auth), { now: () => Date.now() })
 }

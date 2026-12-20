@@ -22,6 +22,7 @@ export function AuthProvider({ auth = browserAuth(), children }: { auth?: Auth; 
     dismissError: auth.dismissError,
     signOut: auth.signOut,
     getAccessToken: auth.getAccessToken,
+    tokenFor: auth.tokenFor,
     reportUnauthorized: auth.reportUnauthorized,
   }), [auth, snap])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

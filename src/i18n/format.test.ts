@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBytes, formatDate, formatNumber, monthLabel, numberText, parseDecimal } from './format'
+import { formatBytes, formatDate, formatNumber, formatStamp, localDay, monthLabel, numberText, parseDecimal } from './format'
 
 describe('formatNumber', () => {
   it('follows the language and honours grouping', () => {
@@ -91,5 +91,29 @@ describe('parseDecimal', () => {
     const xs = [0, 1, 0.1, 0.5, 7.5, 20, 180.4, 1234.5678, 0.000001, 1e-7, 123456789.125, 1e15, 0.30000000000000004]
     for (let i = 1; i < 200; i++) xs.push(i * 0.37, i / 7, i * 1000.1)
     for (const lang of ['en', 'it'] as const) for (const x of xs) expect(parseDecimal(numberText(x, lang)), `${lang} ${x}`).toBe(x)
+  })
+})
+
+describe('localDay and formatStamp (explicit zones, so the machine zone does not matter)', () => {
+  const at = '2027-03-01T23:30:00.000Z'
+  it('is the calendar day in the given zone, not the UTC day', () => {
+    expect(localDay(at, 'UTC')).toBe('2027-03-01')
+    expect(localDay(at, 'Pacific/Auckland')).toBe('2027-03-02')
+    expect(localDay(at, 'America/Los_Angeles')).toBe('2027-03-01')
+    expect(localDay('2027-03-01T00:30:00.000Z', 'America/Los_Angeles')).toBe('2027-02-28')
+  })
+  it('is shown in the language date style', () => {
+    expect(formatStamp(at, 'it', 'Pacific/Auckland')).toBe('02/03/2027')
+    expect(formatStamp(at, 'en', 'Pacific/Auckland')).toBe('2 Mar 2027')
+    expect(formatStamp(at, 'en', 'UTC')).toBe('1 Mar 2027')
+  })
+  it('gives back text that is not a timestamp as it is', () => {
+    expect(localDay('not a date', 'UTC')).toBeNull()
+    expect(formatStamp('not a date', 'en', 'UTC')).toBe('not a date')
+  })
+  it('with no zone it uses the machine zone and equals what the platform says for that same instant', () => {
+    const d = new Date(at)
+    const expected = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    expect(localDay(at)).toBe(expected)
   })
 })

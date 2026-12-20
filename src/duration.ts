@@ -110,11 +110,14 @@ export function isCompleted(task: Pick<Task, 'progress'>): boolean {
   return typeof task.progress === 'number' && task.progress >= 100
 }
 
-/** Applies the schedule to every automatic task; fixed, unlinked and completed (100%) tasks are returned untouched and not counted. */
-export function recomputeSchedules(tasks: Task[], settings: DurationSettings): { tasks: Task[]; changed: number } {
+/**
+ * Applies the schedule to every automatic task; fixed, unlinked and completed (100%) tasks are returned untouched and not counted.
+ * With `only`, tasks whose id is not in the set are left alone too (a rescan must not move tasks it did not scan).
+ */
+export function recomputeSchedules(tasks: Task[], settings: DurationSettings, only?: ReadonlySet<string>): { tasks: Task[]; changed: number } {
   let changed = 0
   const out = tasks.map((t) => {
-    if (isCompleted(t)) return t
+    if (isCompleted(t) || (only && !only.has(t.id))) return t
     const s = computeTaskSchedule(t, settings)
     if (!s || (s.start === t.start && s.end === t.end)) return t
     changed++

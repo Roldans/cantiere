@@ -18,6 +18,27 @@ parent). Never commit to, or modify, the parent `kingdom-code` repo.
   - Cached copy in browser storage for fast load; Drive is the source of truth.
 - Hosting: GitHub Pages (public repo).
 
+## Sign-in
+
+- Without a session the app shows only the sign-in screen (language selector included) and does not render the app.
+  This is a screen gate, not access control: projects live in this browser's storage and anyone with the device can
+  read them. `resolveLang` reads the stored projects once at startup, only to pick the language. Each Google
+  account has its own copy on the device. Code lives in `src/auth/` (pure, injected deps) plus `Gate`,
+  `SignInScreen`, `AccountMenu` and `SessionBanner` in `src/components/`.
+- While a sign-in attempt is open, `signIn` does nothing and the screen offers Cancel (a popup may never call back).
+  "Use another account" keeps the current session until the new account arrives; cancel or failure leaves it untouched.
+  The account lookup times out after 15 s. The account menu is hidden while a sheet is open, so a draft is never lost to it.
+- The access token lives in memory only: never in storage, logs or URLs. Only a hint `{permissionId, email}` is
+  persisted (`cantiere.auth.hint.v1`). After a reload the user taps sign-in again.
+- Every token request runs synchronously inside a click. No silent renewal and no request at load or at expiry:
+  an expired session keeps the app mounted and shows a banner with a "Sign in again" button.
+- Scopes are exactly `drive.appdata` and `drive.metadata.readonly`, with `include_granted_scopes: false`. Never add another.
+- No `VITE_GOOGLE_CLIENT_ID` means local-only mode: the app runs as before with a notice and never loads the Google script.
+  The client ID comes from the repo variable `VITE_GOOGLE_CLIENT_ID` at deploy; locally from `.env.local` (see `.env.example`).
+  `deploy.yml` fails early when that variable is empty, so production cannot publish in local-only mode; `ci.yml` does not need it.
+- The dev server is pinned to port 5173 (`strictPort`) because OAuth only accepts the registered origin.
+- New UI strings go in per-area files (`src/i18n/messages/en.<area>.ts` and `it.<area>.ts`) spread into `en.ts` and `it.ts`.
+
 ## Rules
 
 - No secrets in the repo. The OAuth client ID is public by design and goes in `.env` / Vite env as
@@ -32,6 +53,32 @@ parent). Never commit to, or modify, the parent `kingdom-code` repo.
   - A user's own data (project, task and folder names, notes) is never translated. The first-visit rule: English,
     unless this device already holds saved projects (then Italian); the choice is stored under `cantiere.lang.v1`.
 - Mobile first-class for viewing and quick edits; heavy planning happens on desktop.
+
+## Drive code (`src/drive`)
+
+- All or nothing: a scan or rescan either completes and is applied, or fails and changes no data. A stopped run
+  (cancel, expired session, rate limit, network) applies nothing; only a problem of one folder (gone, too big, incomplete or unreadable list) is isolated to its tasks.
+- The access token is read just before each request and goes only into the `Authorization` header, only to the
+  Google APIs host. Never in a URL, a log, an error message, storage or a test fixture. Resource keys from pasted
+  links live in memory for the page only.
+- Keep decisions out of components: what a pick, unlink, scan result or "rescan all" does is a pure function in
+  `src/drive` (`linkDraft.ts`, `rescan.ts`) with unit tests; components only start and abort the real work.
+- Tests never depend on real time or on the machine time zone: inject the clock, timers and fetch, and wait for
+  a condition (`until`, `settle` in `fakeDrive.ts`), not for milliseconds.
+- UI text lives in `src/i18n/messages/en.<area>.ts` and `it.<area>.ts` (spread into `en.ts` / `it.ts`), never inline.
+  A progress counter may update the screen often, but polite announcements are throttled (`announce.ts`).
+
+## Projects in Drive (`src/sync`)
+
+- Projects live in `cantiere-projects.json` in the user's appDataFolder, with one previous version in `.bak`. The app
+  needs a connection: until Drive answers, the device's copy (`cantiere.cache.v1.<account>`) is shown but cannot be edited.
+- Last edit wins, for the whole file. The `.bak` is written before the first save of a session and before replacing a
+  version this device has not seen; if that fails, nothing is overwritten. Coming back to the page looks for a newer version.
+- An edit is in the device's copy at once, marked unsent until Drive confirms it, and sent on the next visit if needed.
+- A file that is unreadable or from a newer app version is never overwritten. Raise `VERSION` in `document.ts` when an
+  older app could damage the new format.
+- Saves use `tokenFor(account)`, never `getAccessToken`, so one account's projects cannot reach another account's Drive.
+- `cantiere.projects.v1` is the store of local-only mode and the source of the one-time import. Never delete it.
 
 ## Commands
 

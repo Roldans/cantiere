@@ -56,6 +56,29 @@ export function formatDate(iso: string, lang: Lang): string {
   return dateFormat(lang, 'day').format(new Date(iso + 'T00:00:00Z'))
 }
 
+const dayParts = new Map<string, Intl.DateTimeFormat>()
+
+/** The calendar day of an ISO timestamp in the user's own time zone (or the given one, for tests), as YYYY-MM-DD; null when unreadable. */
+export function localDay(timestamp: string, timeZone?: string): string | null {
+  const at = new Date(timestamp)
+  if (Number.isNaN(at.getTime())) return null
+  const key = timeZone ?? ''
+  let f = dayParts.get(key)
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', ...(timeZone ? { timeZone } : {}) })
+    dayParts.set(key, f)
+  }
+  const get = (type: string) => f.formatToParts(at).find((p) => p.type === type)?.value ?? ''
+  const day = `${get('year').padStart(4, '0')}-${get('month')}-${get('day')}`
+  return isIsoDay(day) ? day : null
+}
+
+/** A timestamp shown as the user's local day, in the language's date style. Unreadable text is returned as it is. */
+export function formatStamp(timestamp: string, lang: Lang, timeZone?: string): string {
+  const day = localDay(timestamp, timeZone)
+  return day ? formatDate(day, lang) : timestamp
+}
+
 /** Month and year for the Gantt header, e.g. "Jan 2027" or "gen 2027". */
 export function monthLabel(iso: string, lang: Lang): string {
   if (lang === 'en') {

@@ -1,41 +1,45 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
+import { AccountMenu } from './components/AccountMenu'
+import { BLOCK_MESSAGE, failureText } from './components/driveMessages'
 import { Gantt } from './components/Gantt'
+import { ImportSheet } from './components/ImportSheet'
 import { ProjectSettings } from './components/ProjectSettings'
+import { RescanAllSheet } from './components/RescanAllSheet'
 import { LanguageSelector } from './components/LanguageSelector'
 import { ShiftSheet } from './components/ShiftSheet'
+import { SyncStatus } from './components/SyncStatus'
 import { TaskForm } from './components/TaskForm'
+import { useAuth } from './auth/useAuth'
+import { driveBlock } from './drive/availability'
+import { rescanEffect, summarizeRescan, type RescanOutcome } from './drive/rescan'
+import { useDriveService } from './drive/useDriveService'
 import { recomputeSchedules } from './duration'
 import { useI18n } from './i18n/useI18n'
 import { addDays, newId, projectRange, resolveSettings, type DurationSettings, type Project, type Task } from './model'
 import { sampleProject } from './sample'
 import { applyShifts, movedLaterIds, planShifts, type ShiftMove } from './shift'
-import { localStore } from './storage'
+import { useProjects } from './sync/useProjects'
 
 const ZOOMS = [12, 20, 32]
 
 export default function App() {
   const { lang, t } = useI18n()
-  const [projects, setProjects] = useState<Project[]>([])
-  const [loaded, setLoaded] = useState(false)
+  const auth = useAuth()
+  const drive = useDriveService()
+  const block = driveBlock(auth)
   const [currentId, setCurrentId] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
   const [showSettings, setShowSettings] = useState(false)
   const [shift, setShift] = useState<{ projectId: string; moves: ShiftMove[]; blockedNames: string[]; completedNames: string[]; heldNames: string[] } | null>(null)
+  const [rescanning, setRescanning] = useState<{ projectId: string; tasks: Task[] } | null>(null)
+  const [rescanNote, setRescanNote] = useState<{ projectId: string; lines: string[] } | null>(null)
   const [zoom, setZoom] = useState(() => (window.innerWidth < 700 ? 0 : 1))
 
-  useEffect(() => {
-    localStore.load().then((ps) => {
-      setProjects(ps)
-      setCurrentId(ps[0]?.id ?? null)
-      setLoaded(true)
-    })
-  }, [])
-
-  useEffect(() => {
-    if (loaded) localStore.save(projects)
-  }, [projects, loaded])
-
-  const current = useMemo(() => projects.find((p) => p.id === currentId) ?? null, [projects, currentId])
+  const { sync, snapshot, unsent } = useProjects(editing !== null || showSettings || shift !== null || rescanning !== null)
+  const { projects } = snapshot
+  const ready = snapshot.phase === 'ready'
+  const setProjects = sync.update
+  const current = projects.find((p) => p.id === currentId) ?? projects[0] ?? null
 
   // Proposes moves for the tasks that the saved edit pushed into overlap; opens nothing when there is nothing to say.
   const offerShifts = (projectId: string, saved: Task[], seeds: string[], settings: DurationSettings) => {
@@ -82,10 +86,9 @@ export default function App() {
 
   const deleteProject = () => {
     if (!current || !window.confirm(t('project.confirmDelete', { name: current.name }))) return
-    const rest = projects.filter((p) => p.id !== current.id)
-    setProjects(rest)
+    setProjects((ps) => ps.filter((p) => p.id !== current.id))
     setShift(null)
-    setCurrentId(rest[0]?.id ?? null)
+    setCurrentId(null)
   }
 
   const newTask = () => {
@@ -102,6 +105,43 @@ export default function App() {
     updateProject(current.id, (p) => ({ ...p, tasks: after }))
     setEditing(null)
     offerShifts(current.id, after, movedLaterIds(before, after), resolveSettings(current))
+  }
+
+  const startRescanAll = () => {
+    if (!current || block) return
+    setRescanNote(null)
+    setRescanning({ projectId: current.id, tasks: current.tasks.filter((t) => t.driveFolderId) })
+  }
+
+  // The sheet blocked every edit while it ran. Stats are applied by task id and folder id to the latest tasks,
+  // and dates move only if the user agrees once, for the automatic tasks that were scanned in this run.
+  const finishRescanAll = (outcome: RescanOutcome) => {
+    const run = rescanning
+    setRescanning(null)
+    if (!run || !current || current.id !== run.projectId) return
+    if (outcome.stopped) {
+      const kind = outcome.stopped
+      setRescanNote({ projectId: current.id, lines: [kind === 'cancelled' ? t('drive.all.cancelled') : failureText(t, kind, 0, true)] })
+      return
+    }
+    const settings = resolveSettings(current)
+    const before = current.tasks
+    const effect = rescanEffect(before, outcome.results, settings)
+    const recalc = effect.changed > 0 && window.confirm(t('drive.all.recalc', { count: effect.changed }))
+    const after = recalc ? effect.recomputed : effect.withStats
+    updateProject(current.id, (p) => {
+      const latest = rescanEffect(p.tasks, outcome.results, settings)
+      return { ...p, tasks: recalc ? latest.recomputed : latest.withStats }
+    })
+    const { done, failedCount, failedNames } = summarizeRescan(outcome, run.tasks)
+    setRescanNote({
+      projectId: current.id,
+      lines: [
+        ...(done > 0 ? [t('drive.all.done', { count: done })] : []),
+        ...(failedCount > 0 ? [t('drive.all.failed', { count: failedCount, names: failedNames.join(', ') })] : []),
+      ],
+    })
+    if (recalc) offerShifts(current.id, after, movedLaterIds(before, after), settings)
   }
 
   const saveSettings = (settings: DurationSettings, recalculate: boolean) => {
@@ -125,19 +165,21 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1>Cantiere</h1>
+        <h1 tabIndex={-1} data-auth-focus="app">Cantiere</h1>
         <LanguageSelector />
+        <AccountMenu unsent={unsent} />
         {projects.length > 0 && (
-          <select value={currentId ?? ''} onChange={(e) => { setShift(null); setCurrentId(e.target.value) }} aria-label={t('project.selectLabel')}>
+          <select value={current?.id ?? ''} onChange={(e) => { setShift(null); setCurrentId(e.target.value) }} aria-label={t('project.selectLabel')}>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>
         )}
-        <button onClick={createProject}>{t('project.add')}</button>
+        <button onClick={createProject} disabled={!ready}>{t('project.add')}</button>
       </header>
+      <SyncStatus sync={sync} snapshot={snapshot} />
 
-      {!loaded ? null : !current ? (
+      {!current ? ready && (
         <section className="welcome">
           <h2>{t('welcome.title')}</h2>
           <p>{t('welcome.intro')}</p>
@@ -147,7 +189,7 @@ export default function App() {
           </div>
         </section>
       ) : (
-        <main>
+        <main inert={!ready}>
           <div className="toolbar">
             <button className="primary" onClick={newTask}>{t('toolbar.addTask')}</button>
             <div className="zoom" role="group" aria-label={t('zoom.label')}>
@@ -155,16 +197,26 @@ export default function App() {
               <button onClick={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} disabled={zoom === ZOOMS.length - 1} aria-label={t('zoom.in')}>+</button>
             </div>
             <span className="spacer" />
+            {current.tasks.some((t) => t.driveFolderId) && (
+              <button onClick={startRescanAll} disabled={block !== null || rescanning !== null}>{t('drive.all.button')}</button>
+            )}
             <button onClick={() => setShowSettings(true)}>{t('toolbar.settings')}</button>
             <button className="link" onClick={renameProject}>{t('toolbar.rename')}</button>
             <button className="link danger" onClick={deleteProject}>{t('toolbar.delete')}</button>
           </div>
+          {rescanNote && rescanNote.projectId === current.id && rescanNote.lines.length > 0 && (
+            <div className="notice rescan-note" role="status">
+              {rescanNote.lines.map((l) => <p key={l}>{l}</p>)}
+              <button className="link" onClick={() => setRescanNote(null)}>{t('common.close')}</button>
+            </div>
+          )}
           <Gantt tasks={current.tasks} dayWidth={ZOOMS[zoom]} onSelect={(task) => setEditing({ task, isNew: false })} />
           {current.tasks.some((t) => t.driveFolderId) && (
             <p className="hint">
               {t(resolveSettings(current).measure === 'fileCount' ? 'hint.byCount' : 'hint.bySize')}
             </p>
           )}
+          {block && current.tasks.some((t) => t.driveFolderId) && <p className="hint">{t(BLOCK_MESSAGE[block])}</p>}
         </main>
       )}
 
@@ -173,12 +225,15 @@ export default function App() {
           task={editing.task}
           isNew={editing.isNew}
           settings={resolveSettings(current)}
+          drive={drive}
           others={current.tasks.filter((t) => t.id !== editing.task.id)}
           onSave={saveTask}
           onDelete={deleteTask}
           onClose={() => setEditing(null)}
         />
       )}
+      {ready && snapshot.offer.length > 0 && <ImportSheet projects={snapshot.offer} onAnswer={(add) => sync.answerOffer(add)} />}
+      {rescanning && <RescanAllSheet drive={drive} tasks={rescanning.tasks} onFinish={finishRescanAll} />}
       {shift && current && shift.projectId === current.id && (
         <ShiftSheet moves={shift.moves} blockedNames={shift.blockedNames} completedNames={shift.completedNames} heldNames={shift.heldNames} onApply={applyPlan} onClose={() => setShift(null)} />
       )}

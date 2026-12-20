@@ -73,10 +73,21 @@ parent). Never commit to, or modify, the parent `kingdom-code` repo.
 ## PDF pages (`pdfPages.ts`, `pdfjs.ts`)
 
 - Only with the `pages` measure does a scan open files, and only PDFs: pdf.js reads the parts of each file it needs
-  through our client. Nothing of the content is kept, only the count, per file and md5, in `cantiere.pages.v1.<account>`.
+  through our client. Nothing of the content is kept, only the count. Counts are cached per file and md5 in `cantiere.pages.v1.<account>`.
 - `pdfjs.ts` is the only file that imports pdf.js, loaded on first use. Use the legacy build: older phones need it.
 - A PDF that cannot be opened, and files that are not PDFs, are shown to the user and never silently counted as zero.
   Any other failure stops the scan and applies nothing.
+
+## Reading plan (`src/reading.ts`)
+
+- A scan with the `pages` measure also keeps each PDF's id, name, md5 and pages in `driveStats.pdf.docs` (`pages: null` when it
+  could not be opened). Older scans have no `docs`: the app asks for one rescan.
+- One person reads for all projects, so the daily pages are shared by all tasks, never per task. The task that ends first goes first;
+  a task's own rate sets how much of the day its pages use. What was read today (`readToday`) is taken from today's share only.
+- Plans are always computed, never stored. Only `read` (pages per document id) and `readToday` are saved. Once `read` exists, progress follows it.
+- The plan never moves dates by itself: when the reading ends late the app says so and offers a button, which sets fixed dates.
+- A rescan keeps `read` and reports new, changed and removed documents; choosing another folder starts from zero.
+- "Today" is the device's local day and is passed in as a value; `reading.ts` has no clock.
 
 ## Projects in Drive (`src/sync`)
 

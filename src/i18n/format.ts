@@ -79,6 +79,22 @@ export function formatStamp(timestamp: string, lang: Lang, timeZone?: string): s
   return day ? formatDate(day, lang) : timestamp
 }
 
+const EN_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const weekdays = new Map<Lang, Intl.DateTimeFormat>()
+
+/** Short day of the week, e.g. "Mon" or "lun". */
+export function weekdayName(iso: string, lang: Lang): string {
+  if (!isIsoDay(iso)) return ''
+  const at = new Date(iso + 'T00:00:00Z')
+  if (lang === 'en') return EN_DAYS[at.getUTCDay()]
+  let f = weekdays.get(lang)
+  if (!f) {
+    f = new Intl.DateTimeFormat(langEntry(lang).locale, { weekday: 'short', timeZone: 'UTC' })
+    weekdays.set(lang, f)
+  }
+  return f.format(at)
+}
+
 /** Month and year for the Gantt header, e.g. "Jan 2027" or "gen 2027". */
 export function monthLabel(iso: string, lang: Lang): string {
   if (lang === 'en') {

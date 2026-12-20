@@ -10,6 +10,7 @@ export interface I18n {
   fmtDate: (iso: string) => string
   /** An ISO timestamp as the user's local day. */
   fmtStamp: (timestamp: string) => string
+  fmtWeekday: (iso: string) => string
   fmtMonth: (iso: string) => string
   fmtNumber: (n: number, opts?: NumberOpts) => string
   fmtBytes: (bytes: number) => string

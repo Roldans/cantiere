@@ -1,6 +1,7 @@
 import { DriveAbortError, failureKind, type FailureKind } from './errors'
 import { recomputeSchedules } from '../duration'
 import type { DriveStats, DurationSettings, Task } from '../model'
+import { followReading } from '../reading'
 import type { ScanProgress } from './scan'
 
 // Rescans every linked task. A folder shared by several tasks is scanned once. Only a problem of one
@@ -59,13 +60,13 @@ export async function rescanTasks(
   return { results, stopped: null }
 }
 
-/** Sets driveStats only on a task that was in the run AND is still linked to the folder that was scanned. Everything else stays as it is. */
+/** Sets driveStats (and the progress that follows from the pages read) only on a task that was in the run AND is still linked to the folder that was scanned. Everything else stays as it is. */
 export function applyStats(tasks: Task[], results: readonly FolderResult[]): Task[] {
   const byTask = new Map<string, { folderId: string; stats: DriveStats }>()
   for (const r of results) if (r.stats) for (const id of r.taskIds) byTask.set(id, { folderId: r.folderId, stats: r.stats })
   return tasks.map((t) => {
     const hit = byTask.get(t.id)
-    return hit && t.driveFolderId === hit.folderId ? { ...t, driveStats: hit.stats } : t
+    return hit && t.driveFolderId === hit.folderId ? followReading({ ...t, driveStats: hit.stats }) : t
   })
 }
 

@@ -12,6 +12,28 @@ const legacy = () => [{
   ],
 }]
 
+describe('the reading plan in storage', () => {
+  const load = (task: object, pdf: object = {}) => {
+    const raw = [{ id: 'p', name: 'n', settings: { measure: 'pages' }, tasks: [{ id: 't', name: 't', start: '2027-01-04', end: '2027-01-05', progress: 0, dependsOn: [], fixedDates: false, driveFolderId: 'f',
+      driveStats: { fileCount: 2, totalBytes: 1, checkedAt: '', pdf: { pages: 5, files: 2, unreadable: 1, ...pdf } }, ...task }] }]
+    return normalizeProjects(raw)[0].tasks[0]
+  }
+  it('keeps documents, pages read and what was read today', () => {
+    const docs = [{ id: 'a', name: 'a.pdf', pages: 5, md5: 'x' }, { id: 'b', name: 'b.pdf', pages: null }]
+    const task = load({ read: { a: 3 }, readToday: { day: '2027-01-04', pages: 3 } }, { docs })
+    expect(task.driveStats?.pdf?.docs).toEqual(docs)
+    expect(task).toMatchObject({ read: { a: 3 }, readToday: { day: '2027-01-04', pages: 3 } })
+  })
+  it('drops only the damaged part', () => {
+    for (const docs of ['x', [null], [{ id: 'a', name: 'a', pages: -1 }], [{ id: 'a', name: 'a', pages: 1 }, { id: 'a', name: 'b', pages: 1 }]]) {
+      expect(load({}, { docs }).driveStats?.pdf).toEqual({ pages: 5, files: 2, unreadable: 1 })
+    }
+    expect(load({ read: { a: 3, b: -1, c: 'x' } }).read).toEqual({ a: 3 })
+    expect(load({ read: 5, readToday: { day: 'nope', pages: 1 } })).not.toHaveProperty('read')
+    expect(load({ readToday: { day: 'nope', pages: 1 } })).not.toHaveProperty('readToday')
+  })
+})
+
 describe('normalizeProjects', () => {
   it('pins legacy linked tasks to fixed dates without touching dates', () => {
     const [p] = normalizeProjects(legacy())

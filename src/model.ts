@@ -1,5 +1,14 @@
 // Core data model. Dates are ISO calendar days ("YYYY-MM-DD"), inclusive on both ends.
 
+export interface PdfDoc {
+  id: string
+  name: string
+  /** null when the file could not be opened. */
+  pages: number | null
+  /** Changes with the content. */
+  md5?: string
+}
+
 /** Filled only by a scan made while the project measures pages. */
 export interface PdfStats {
   /** Pages of the PDFs that could be opened. */
@@ -8,6 +17,8 @@ export interface PdfStats {
   files: number
   /** PDFs that could not be opened, so their pages are missing from `pages`. */
   unreadable: number
+  /** Every PDF of the folder. Missing in scans made before the reading plan existed. */
+  docs?: PdfDoc[]
 }
 
 export interface DriveStats {
@@ -32,6 +43,10 @@ export interface Task {
   fixedDates?: boolean
   /** Per-task days rate, per measure. Missing = the project default. */
   rateOverride?: Partial<Record<Measure, number>>
+  /** Pages read, per document id. Once present, progress follows it. Documents that left the folder keep their entry. */
+  read?: Record<string, number>
+  /** Pages read on the last day something was recorded: they count against that day's pages. */
+  readToday?: { day: string; pages: number }
 }
 
 export type Measure = 'size' | 'fileCount' | 'pages'

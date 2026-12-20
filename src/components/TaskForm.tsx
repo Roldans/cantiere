@@ -4,10 +4,13 @@ import { canBeAutomatic, changeStart, decideSave, isAutomatic, toggleFixedDates,
 import { formatCalc } from '../i18n/calc'
 import { numberText, parseDecimal } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
+import { docChanges, documentsOf, moveEnd, recordRead, type TaskPlan } from '../reading'
 import { initialLinkState, linkReducer } from '../drive/linkDraft'
 import type { DriveService } from '../drive/service'
 import { RATE_LABEL } from './measureLabels'
 import { DriveLink } from './DriveLink'
+import { ReadingFields } from './ReadingFields'
+import { changesText } from './readingText'
 
 interface Props {
   task: Task
@@ -15,12 +18,15 @@ interface Props {
   isNew: boolean
   settings: DurationSettings
   drive: DriveService
+  today: string
+  /** The reading plan of this task as it would be with the draft saved. */
+  planWith: (draft: Task) => TaskPlan | null
   onSave: (task: Task) => void
   onDelete: (id: string) => void
   onClose: () => void
 }
 
-export function TaskForm({ task, others, isNew, settings, drive, onSave, onDelete, onClose }: Props) {
+export function TaskForm({ task, others, isNew, settings, drive, today, planWith, onSave, onDelete, onClose }: Props) {
   const { lang, t, fmtDate } = useI18n()
   const [link, dispatch] = useReducer(linkReducer, task, initialLinkState)
   const draft = link.draft
@@ -33,6 +39,16 @@ export function TaskForm({ task, others, isNew, settings, drive, onSave, onDelet
     return o === undefined ? '' : numberText(o, lang)
   })
   const rateInvalid = rateText.trim() !== '' && !isValidRate(parseDecimal(rateText))
+  const [readTexts, setReadTexts] = useState<Record<string, string>>({})
+  const reads = settings.measure === 'pages'
+  const docs = reads ? (documentsOf(draft) ?? []) : []
+  const validRead = (text: string, pages: number) => /^\d{1,9}$/.test(text.trim()) && Number(text) <= pages
+  const readInvalid = docs.some((d) => d.pages !== null && readTexts[d.id] !== undefined && !validRead(readTexts[d.id], d.pages))
+  const typeRead = (id: string, text: string) => {
+    setReadTexts((all) => ({ ...all, [id]: text }))
+    const pages = docs.find((d) => d.id === id)?.pages
+    if (typeof pages === 'number' && validRead(text, pages)) setDraft((d) => recordRead(d, { [id]: Number(text) }, task, today))
+  }
   const perDay = t(RATE_LABEL[settings.measure])
 
   const auto = isAutomatic(draft)
@@ -45,7 +61,11 @@ export function TaskForm({ task, others, isNew, settings, drive, onSave, onDelet
   const startBad = !isIsoDay(view.start)
   const endBad = !auto && !isIsoDay(view.end)
   const orderBad = !startBad && isIsoDay(view.end) && view.end < view.start
-  const invalid = !view.name.trim() || startBad || endBad || orderBad || rateInvalid
+  const invalid = !view.name.trim() || startBad || endBad || orderBad || rateInvalid || readInvalid
+
+  const plan = reads ? planWith(view) : null
+  const followsReading = plan !== null && plan.total > 0 && draft.read !== undefined
+  const changes = changesText(t, draft.driveFolderId === task.driveFolderId ? docChanges(task, draft) : null)
 
   const setRate = (text: string) => {
     setRateText(text)
@@ -109,10 +129,12 @@ export function TaskForm({ task, others, isNew, settings, drive, onSave, onDelet
             {t('task.snapped', { start: fmtDate(view.start) })}
           </p>
         )}
-        <label>
-          {t('task.progress', { percent: draft.progress })}
-          <input type="range" min={0} max={100} step={5} value={draft.progress} onChange={(e) => set('progress', Number(e.target.value))} />
-        </label>
+        {followsReading ? <p className="muted">{t('read.progress', { percent: draft.progress, read: plan.read, total: plan.total })}</p> : (
+          <label>
+            {t('task.progress', { percent: draft.progress })}
+            <input type="range" min={0} max={100} step={5} value={draft.progress} onChange={(e) => set('progress', Number(e.target.value))} />
+          </label>
+        )}
         {others.length > 0 && (
           <fieldset>
             <legend>{t('task.after.legend')}</legend>
@@ -162,7 +184,15 @@ export function TaskForm({ task, others, isNew, settings, drive, onSave, onDelet
               {calc && <p className="calc">{auto ? calc : t('task.calcAuto', { calc })}</p>}
             </>
           )}
+          {changes.map((c) => <p key={c} className="notice">{c}</p>)}
         </fieldset>
+        {reads && !scanning && (
+          <ReadingFields draft={draft} end={view.end} plan={plan} texts={readTexts} invalid={readInvalid} onType={typeRead}
+            onMoveEnd={(end) => {
+              setManualDates(null)
+              setDraft((d) => moveEnd({ ...d, start: view.start }, end))
+            }} />
+        )}
         <label>
           {t('task.notes')}
           <textarea rows={3} value={draft.notes ?? ''} onChange={(e) => set('notes', e.target.value)} />

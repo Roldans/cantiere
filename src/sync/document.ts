@@ -3,9 +3,10 @@ import { normalizeProjects } from '../storage'
 
 // What the projects file holds. A file this version cannot read is never overwritten.
 // Version 2 added the 'pages' measure: an older app would turn it back into 'size' when saving.
+// Version 3 added the documents and the pages read: an older app would drop them when scanning or saving.
 
 export const FORMAT = 'cantiere-projects'
-export const VERSION = 2
+export const VERSION = 3
 
 export interface ProjectDocument {
   projects: Project[]

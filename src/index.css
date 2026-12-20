@@ -148,3 +148,22 @@ body:has(.sheet-backdrop) .account-menu { visibility: hidden; }
 .account-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
 .account-panel { position: absolute; left: 0; top: calc(100% + 4px); z-index: 5; width: max-content; min-width: min(14rem, calc(100vw - 16px)); max-width: calc(100vw - 16px); display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgb(0 0 0 / .18); }
 .account-panel .muted { overflow-wrap: anywhere; font-size: .85rem; }
+
+/* Pages read and reading plan */
+.reading-today { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.reading-today h2, .reading-plan h3 { margin: 0; font-size: 1rem; }
+.reading-today p { margin: 0; font-size: .9rem; }
+.reading-today ul, .reading-docs, .reading-plan ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.reading-today li { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+.reading-today li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: .9rem; overflow-wrap: anywhere; }
+.reading-today li button { min-height: 44px; }
+.reading-today [role=status]:empty { display: none; }
+.reading-line.late { color: var(--accent); overflow-wrap: anywhere; }
+.reading-docs li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: .9rem; }
+.reading-name { flex: 1 1 100%; overflow-wrap: anywhere; }
+.sheet .reading-docs input { width: 5.5rem; }
+.reading-plan { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.reading-plan li { display: flex; flex-direction: column; gap: 2px; font-size: .9rem; overflow-wrap: anywhere; }
+.reading-line, .reading-plan .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
+.reading-line .link, .reading-plan .notice .link { text-decoration: underline; padding-left: 0; padding-right: 0; }
+.rescan-note > p:not(:only-of-type) { flex: 1 1 100%; }

@@ -1,4 +1,4 @@
-import { isIsoDay, isValidRate, MEASURES, newId, sanitizeSettings, type Measure, type Project, type Task } from './model'
+import { isIsoDay, isValidRate, MEASURES, newId, sanitizeSettings, type Measure, type PdfDoc, type Project, type Task } from './model'
 
 // This browser's own store: used in local-only mode, and read once to offer its projects to Drive (see src/sync).
 
@@ -24,8 +24,23 @@ const same = (a: unknown, b: unknown) => JSON.stringify(canon(a)) === JSON.strin
 const without = (raw: Record<string, unknown>, known: readonly string[]) =>
   Object.fromEntries(Object.entries(raw).filter(([k]) => !known.includes(k)))
 
-const TASK_KEYS = ['id', 'name', 'start', 'end', 'progress', 'dependsOn', 'driveFolderId', 'driveFolderName', 'driveStats', 'notes', 'fixedDates', 'rateOverride']
+const TASK_KEYS = ['id', 'name', 'start', 'end', 'progress', 'dependsOn', 'driveFolderId', 'driveFolderName', 'driveStats', 'notes', 'fixedDates', 'rateOverride', 'read', 'readToday']
 const PROJECT_KEYS = ['id', 'name', 'client', 'location', 'tasks', 'settings', 'updatedAt']
+
+const isCount = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) >= 0
+
+/** The documents of a scan; undefined when any of them is damaged (a rescan brings them back). */
+function readDocs(raw: unknown): PdfDoc[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const ids = new Set<string>()
+  const out: PdfDoc[] = []
+  for (const d of raw) {
+    if (!isObj(d) || typeof d.id !== 'string' || !d.id || ids.has(d.id) || typeof d.name !== 'string' || !(d.pages === null || isCount(d.pages))) return undefined
+    ids.add(d.id)
+    out.push({ id: d.id, name: d.name, pages: d.pages, ...(typeof d.md5 === 'string' ? { md5: d.md5 } : {}) })
+  }
+  return out
+}
 
 /** `lost` is set whenever existing data had to be dropped or altered (not for routine legacy defaults). */
 interface Report { lost: boolean }
@@ -73,8 +88,11 @@ function normalizeTask(raw: unknown, used: Set<string>, r: Report): Task | null 
     task.driveStats = { ...without(s, ['fileCount', 'totalBytes', 'checkedAt', 'pdf']), fileCount: s.fileCount, totalBytes: s.totalBytes, checkedAt: typeof s.checkedAt === 'string' ? s.checkedAt : '' }
     if (typeof s.checkedAt !== 'string') r.lost = true
     const pdf = s.pdf
-    if (isObj(pdf) && [pdf.pages, pdf.files, pdf.unreadable].every((n) => Number.isSafeInteger(n) && (n as number) >= 0)) {
+    if (isObj(pdf) && [pdf.pages, pdf.files, pdf.unreadable].every(isCount)) {
       task.driveStats.pdf = { pages: pdf.pages as number, files: pdf.files as number, unreadable: pdf.unreadable as number }
+      const docs = readDocs(pdf.docs)
+      if (docs) task.driveStats.pdf.docs = docs
+      else if (pdf.docs !== undefined) r.lost = true
     } else if (pdf !== undefined) r.lost = true
   } else if (s !== undefined) r.lost = true
   if (typeof raw.notes === 'string') task.notes = raw.notes
@@ -89,6 +107,14 @@ function normalizeTask(raw: unknown, used: Set<string>, r: Report): Task | null 
     if (Object.keys(o).length > 0) task.rateOverride = o
     if (!same(o, without(raw.rateOverride, []))) r.lost = true
   } else if (raw.rateOverride !== undefined) r.lost = true
+  if (isObj(raw.read)) {
+    const read = Object.fromEntries(Object.entries(raw.read).filter((e): e is [string, number] => isCount(e[1])))
+    task.read = read
+    if (Object.keys(read).length !== Object.keys(raw.read).length) r.lost = true
+  } else if (raw.read !== undefined) r.lost = true
+  const today = raw.readToday
+  if (isObj(today) && isIsoDay(today.day) && isCount(today.pages)) task.readToday = { day: today.day, pages: today.pages }
+  else if (today !== undefined) r.lost = true
   return task
 }
 

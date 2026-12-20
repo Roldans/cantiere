@@ -8,6 +8,8 @@ export interface I18n {
   setLang: (lang: Lang) => void
   t: <K extends MessageKey>(key: K, ...args: ArgsFor<EnglishMessages[K]>) => string
   fmtDate: (iso: string) => string
+  /** An ISO timestamp as the user's local day. */
+  fmtStamp: (timestamp: string) => string
   fmtMonth: (iso: string) => string
   fmtNumber: (n: number, opts?: NumberOpts) => string
   fmtBytes: (bytes: number) => string

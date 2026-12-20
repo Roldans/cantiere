@@ -1,10 +1,12 @@
 import type { MessageKey } from '../index'
 import type { Message } from '../types'
 import { authIt } from './it.auth'
+import { driveIt } from './it.drive'
 
 // Every key of en.ts is required here: a missing or extra key fails `tsc -b`.
 export const it: Record<MessageKey, Message> = {
   ...authIt,
+  ...driveIt,
   'language.label': 'Lingua',
 
   'project.selectLabel': 'Cantiere',
@@ -55,7 +57,6 @@ export const it: Record<MessageKey, Message> = {
   'task.drive.folderDefault': 'Cartella collegata',
   'task.drive.linked': '{name}: {files}, {size}',
   'task.drive.notScanned': 'Cartella non ancora analizzata: le date si impostano a mano.',
-  'task.drive.comingSoon': 'Il collegamento con Drive arriva nella prossima versione.',
   'task.fixedDates': 'Date fisse',
   'task.rate': 'Ritmo per questa attività ({perDay})',
   'task.ratePlaceholder': 'Predefinito: {rate}',

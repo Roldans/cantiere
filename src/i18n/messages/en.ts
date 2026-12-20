@@ -1,9 +1,11 @@
 import { authEn } from './en.auth'
+import { driveEn } from './en.drive'
 
 // Source of truth for the message keys and their placeholders. Add a new string here first,
 // then to every other language file (the type checker and the parity test insist on it).
 export const en = {
   ...authEn,
+  ...driveEn,
   'language.label': 'Language',
 
   'project.selectLabel': 'Project',
@@ -54,7 +56,6 @@ export const en = {
   'task.drive.folderDefault': 'Linked folder',
   'task.drive.linked': '{name}: {files}, {size}',
   'task.drive.notScanned': 'Folder not analysed yet: set the dates by hand.',
-  'task.drive.comingSoon': 'The Drive link arrives in the next version.',
   'task.fixedDates': 'Fixed dates',
   'task.rate': 'Rate for this task ({perDay})',
   'task.ratePlaceholder': 'Default: {rate}',

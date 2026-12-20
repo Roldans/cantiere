@@ -7,10 +7,11 @@ import { createAuth, type Auth, type AuthSnapshot } from './session'
 
 const TOKEN = 'ya29.TEST-TOKEN-AAAA'
 const BOTH = `${SCOPE_APPDATA} ${SCOPE_METADATA}`
-// Real timer turns, not a count of microtasks: how many a Response body needs depends on the Node version.
-const flush = async () => {
-  for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0))
-}
+// Every double in this file settles through promise reactions only (the fetch answers with a plain object,
+// not a Response whose body stream needs a Node-specific number of turns). A macrotask turn runs the
+// whole microtask queue first, so one turn is enough and no count has to be guessed.
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+const reply = (body: unknown, status: number) => ({ ok: status >= 200 && status < 300, status, json: async () => body }) as unknown as Response
 
 interface Attempt {
   config: TokenClientConfig
@@ -46,9 +47,9 @@ function setup(opts: { clientId?: string | null; users?: Record<string, { permis
   const fetchFn = (async (url: string, init?: RequestInit) => {
     fetchCalls.push({ url, auth: ((init?.headers ?? {}) as Record<string, string>).Authorization })
     if (fetchMode === 'fail') throw new TypeError('offline')
-    if (fetchMode === 'status') return new Response('{}', { status: 500 })
+    if (fetchMode === 'status') return reply({}, 500)
     if (fetchMode === 'hold') await new Promise<void>((r) => (held = r))
-    return new Response(JSON.stringify({ user: users[currentUser] }), { status: 200 })
+    return reply({ user: users[currentUser] }, 200)
   }) as unknown as typeof fetch
   const auth: Auth = createAuth({
     clientId: opts.clientId === undefined ? 'fake-client-id' : opts.clientId,
@@ -197,6 +198,27 @@ describe('sign-in', () => {
     await h.ready()
     h.auth.signIn({ chooseAccount: true })
     expect(h.attempts[0].overrides).toEqual({ prompt: 'select_account' })
+  })
+  it('the folder-access route asks for consent again, keeps the hint, and a granted box lifts the block in place', async () => {
+    const h = setup({ hint: { permissionId: 'perm-1', email: 'ada@example.test' } })
+    await h.ready()
+    await h.signInOk({ scope: SCOPE_APPDATA })
+    expect(h.auth.getSnapshot()).toMatchObject({ status: 'signedIn', canReadFolders: false })
+    const key = h.auth.getSnapshot().accountKey
+    h.auth.signIn({ consent: true })
+    expect(h.attempts.at(-1)!.overrides).toEqual({ prompt: 'consent', login_hint: 'ada@example.test' })
+    h.respond(h.attempts.length - 1, { access_token: TOKEN, expires_in: 3599, scope: BOTH })
+    await flush()
+    expect(h.auth.getSnapshot()).toMatchObject({ status: 'signedIn', canReadFolders: true, accountKey: key })
+  })
+  it('a cancelled folder-access attempt leaves the live session as it was', async () => {
+    const h = setup()
+    await h.ready()
+    await h.signInOk({ scope: SCOPE_APPDATA })
+    h.auth.signIn({ consent: true })
+    h.fail(h.attempts.length - 1, 'popup_closed')
+    expect(h.auth.getSnapshot()).toMatchObject({ status: 'signedIn', canReadFolders: false, busy: false })
+    expect(h.auth.getAccessToken()).toBe(TOKEN)
   })
   it('no token request happens at load, on prepare or at expiry', async () => {
     const h = setup({ hint: { permissionId: 'perm-1', email: 'ada@example.test' } })

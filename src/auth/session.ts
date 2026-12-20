@@ -44,6 +44,8 @@ export interface AuthDeps {
 export interface SignInOptions {
   /** Open the account chooser instead of continuing as the remembered account. */
   chooseAccount?: boolean
+  /** Show Google's permission window again, even if the account already agreed. Used to grant a box that was left unticked. */
+  consent?: boolean
 }
 
 export interface Auth {
@@ -219,7 +221,7 @@ export function createAuth(deps: AuthDeps): Auth {
         error_callback: (error) => once(() => fail(id, errorCodeFromCallback(error))),
       })
       client.requestAccessToken({
-        prompt: options.chooseAccount ? 'select_account' : '',
+        prompt: options.chooseAccount ? 'select_account' : options.consent ? 'consent' : '',
         ...(hint ? { login_hint: hint.email } : {}),
       })
     } catch {

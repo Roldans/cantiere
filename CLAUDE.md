@@ -54,6 +54,20 @@ parent). Never commit to, or modify, the parent `kingdom-code` repo.
     unless this device already holds saved projects (then Italian); the choice is stored under `cantiere.lang.v1`.
 - Mobile first-class for viewing and quick edits; heavy planning happens on desktop.
 
+## Drive code (`src/drive`)
+
+- All or nothing: a scan or rescan either completes and is applied, or fails and changes no data. A stopped run
+  (cancel, expired session, rate limit, network) applies nothing; only a problem of one folder (gone, too big, incomplete or unreadable list) is isolated to its tasks.
+- The access token is read just before each request and goes only into the `Authorization` header, only to the
+  Google APIs host. Never in a URL, a log, an error message, storage or a test fixture. Resource keys from pasted
+  links live in memory for the page only.
+- Keep decisions out of components: what a pick, unlink, scan result or "rescan all" does is a pure function in
+  `src/drive` (`linkDraft.ts`, `rescan.ts`) with unit tests; components only start and abort the real work.
+- Tests never depend on real time or on the machine time zone: inject the clock, timers and fetch, and wait for
+  a condition (`until`, `settle` in `fakeDrive.ts`), not for milliseconds.
+- UI text lives in `src/i18n/messages/en.<area>.ts` and `it.<area>.ts` (spread into `en.ts` / `it.ts`), never inline.
+  A progress counter may update the screen often, but polite announcements are throttled (`announce.ts`).
+
 ## Commands
 
 ```bash

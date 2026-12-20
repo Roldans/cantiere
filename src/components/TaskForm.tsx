@@ -1,23 +1,30 @@
-import { useState } from 'react'
+import { useReducer, useState } from 'react'
 import { addDays, daysBetween, isIsoDay, isValidRate, type DurationSettings, type Task } from '../model'
 import { canBeAutomatic, changeStart, decideSave, isAutomatic, toggleFixedDates, type DateSpan } from '../duration'
 import { formatCalc } from '../i18n/calc'
 import { numberText, parseDecimal } from '../i18n/format'
 import { useI18n } from '../i18n/useI18n'
+import { initialLinkState, linkReducer } from '../drive/linkDraft'
+import type { DriveService } from '../drive/service'
+import { DriveLink } from './DriveLink'
 
 interface Props {
   task: Task
   others: Task[]
   isNew: boolean
   settings: DurationSettings
+  drive: DriveService
   onSave: (task: Task) => void
   onDelete: (id: string) => void
   onClose: () => void
 }
 
-export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onClose }: Props) {
-  const { lang, t, fmtDate, fmtBytes } = useI18n()
-  const [draft, setDraft] = useState<Task>(task)
+export function TaskForm({ task, others, isNew, settings, drive, onSave, onDelete, onClose }: Props) {
+  const { lang, t, fmtDate } = useI18n()
+  const [link, dispatch] = useReducer(linkReducer, task, initialLinkState)
+  const draft = link.draft
+  const setDraft = (update: Task | ((d: Task) => Task)) => dispatch({ type: 'edit', update: typeof update === 'function' ? update : () => update })
+  const scanning = link.scan.phase === 'running'
   const set = <K extends keyof Task>(k: K, v: Task[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const [manualDates, setManualDates] = useState<DateSpan | null>(null)
   const [rateText, setRateText] = useState(() => {
@@ -59,7 +66,7 @@ export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onCl
         onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault()
-          if (!invalid) onSave({ ...view, name: view.name.trim(), fixedDates: canBeAutomatic(view) ? view.fixedDates === true : true })
+          if (!invalid && !scanning) onSave({ ...view, name: view.name.trim(), fixedDates: canBeAutomatic(view) ? view.fixedDates === true : true })
         }}
       >
         <h2>{t(isNew ? 'task.new' : 'task.edit')}</h2>
@@ -131,19 +138,7 @@ export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onCl
         )}
         <fieldset>
           <legend>{t('task.drive.legend')}</legend>
-          {draft.driveStats ? (
-            <p className="muted">
-              {t('task.drive.linked', {
-                name: draft.driveFolderName ?? t('task.drive.folderDefault'),
-                files: t('drive.files', { count: draft.driveStats.fileCount }),
-                size: fmtBytes(draft.driveStats.totalBytes),
-              })}
-            </p>
-          ) : draft.driveFolderId ? (
-            <p className="muted">{t('task.drive.notScanned')}</p>
-          ) : (
-            <p className="muted">{t('task.drive.comingSoon')}</p>
-          )}
+          <DriveLink drive={drive} state={link} dispatch={dispatch} view={view} />
           {draft.driveFolderId && draft.driveStats && (
             <>
               <label className="check">
@@ -170,6 +165,7 @@ export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onCl
           {t('task.notes')}
           <textarea rows={3} value={draft.notes ?? ''} onChange={(e) => set('notes', e.target.value)} />
         </label>
+        {scanning && <p className="notice" id="save-wait">{t('drive.saveWait')}</p>}
         <div className="actions">
           {!isNew && (
             <button type="button" className="danger" onClick={() => confirmDelete(t('task.confirmDelete', { name: draft.name }), () => onDelete(draft.id))}>
@@ -178,7 +174,7 @@ export function TaskForm({ task, others, isNew, settings, onSave, onDelete, onCl
           )}
           <span className="spacer" />
           <button type="button" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="primary" disabled={invalid}>{t('common.save')}</button>
+          <button type="submit" className="primary" disabled={invalid || scanning} aria-describedby={scanning ? 'save-wait' : undefined}>{t('common.save')}</button>
         </div>
       </form>
     </div>

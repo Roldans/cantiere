@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { formatBytes, formatDate, formatNumber, monthLabel } from './format'
+import { formatBytes, formatDate, formatStamp, formatNumber, monthLabel } from './format'
 import type { Lang } from './index'
 import { resolveLang, writeLang } from './langStore'
 import { translate } from './translate'
@@ -18,6 +18,7 @@ export function I18nProvider({ initial, children }: { initial?: Lang; children: 
     },
     t: (key, ...args) => translate(lang, key, ...args),
     fmtDate: (iso) => formatDate(iso, lang),
+    fmtStamp: (timestamp) => formatStamp(timestamp, lang),
     fmtMonth: (iso) => monthLabel(iso, lang),
     fmtNumber: (n, opts) => formatNumber(n, lang, opts),
     fmtBytes: (bytes) => formatBytes(bytes, lang),

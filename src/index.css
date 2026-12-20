@@ -28,6 +28,12 @@ button.danger, .danger { color: var(--conflict); }
 .topbar { display: flex; gap: 10px; align-items: center; padding: 14px 0; flex-wrap: wrap; }
 .topbar h1 { font-size: 1.35rem; margin: 0 8px 0 0; color: var(--accent); letter-spacing: .02em; }
 .topbar select { min-height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); padding: 0 10px; max-width: 60vw; }
+.topbar .lang-select { width: 7.5rem; order: 1; margin-left: auto; }
+@media (max-width: 560px) {
+  /* The selector keeps the first row with the title; the project select and its button wrap below. */
+  .topbar h1 { flex: 1 1 calc(100% - 7.5rem - 10px); min-width: 0; margin-right: 0; }
+  .topbar .lang-select { order: 0; margin-left: 0; }
+}
 .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
 .zoom { display: flex; gap: 4px; }
 .zoom button { width: 40px; padding: 0; }

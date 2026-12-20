@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Gantt } from './components/Gantt'
 import { ProjectSettings } from './components/ProjectSettings'
+import { LanguageSelector } from './components/LanguageSelector'
 import { ShiftSheet } from './components/ShiftSheet'
 import { TaskForm } from './components/TaskForm'
 import { recomputeSchedules } from './duration'
+import { useI18n } from './i18n/useI18n'
 import { addDays, newId, projectRange, resolveSettings, type DurationSettings, type Project, type Task } from './model'
 import { sampleProject } from './sample'
 import { applyShifts, movedLaterIds, planShifts, type ShiftMove } from './shift'
@@ -12,6 +14,7 @@ import { localStore } from './storage'
 const ZOOMS = [12, 20, 32]
 
 export default function App() {
+  const { lang, t } = useI18n()
   const [projects, setProjects] = useState<Project[]>([])
   const [loaded, setLoaded] = useState(false)
   const [currentId, setCurrentId] = useState<string | null>(null)
@@ -67,18 +70,18 @@ export default function App() {
   }
 
   const createProject = () => {
-    const name = window.prompt('Nome del cantiere')?.trim()
+    const name = window.prompt(t('project.namePrompt'))?.trim()
     if (name) addProject({ id: newId(), name, tasks: [], updatedAt: new Date().toISOString() })
   }
 
   const renameProject = () => {
     if (!current) return
-    const name = window.prompt('Nuovo nome', current.name)?.trim()
+    const name = window.prompt(t('project.renamePrompt'), current.name)?.trim()
     if (name) updateProject(current.id, (p) => ({ ...p, name }))
   }
 
   const deleteProject = () => {
-    if (!current || !window.confirm(`Eliminare il cantiere "${current.name}" e tutte le sue attività?`)) return
+    if (!current || !window.confirm(t('project.confirmDelete', { name: current.name }))) return
     const rest = projects.filter((p) => p.id !== current.id)
     setProjects(rest)
     setShift(null)
@@ -123,44 +126,43 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <h1>Cantiere</h1>
+        <LanguageSelector />
         {projects.length > 0 && (
-          <select value={currentId ?? ''} onChange={(e) => { setShift(null); setCurrentId(e.target.value) }} aria-label="Cantiere">
+          <select value={currentId ?? ''} onChange={(e) => { setShift(null); setCurrentId(e.target.value) }} aria-label={t('project.selectLabel')}>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>
         )}
-        <button onClick={createProject}>+ Cantiere</button>
+        <button onClick={createProject}>{t('project.add')}</button>
       </header>
 
       {!loaded ? null : !current ? (
         <section className="welcome">
-          <h2>Benvenuta!</h2>
-          <p>Crea il primo cantiere per pianificare le attività di restauro.</p>
+          <h2>{t('welcome.title')}</h2>
+          <p>{t('welcome.intro')}</p>
           <div className="actions">
-            <button className="primary" onClick={createProject}>Crea un cantiere</button>
-            <button onClick={() => addProject(sampleProject())}>Guarda un esempio</button>
+            <button className="primary" onClick={createProject}>{t('welcome.create')}</button>
+            <button onClick={() => addProject(sampleProject(lang))}>{t('welcome.sample')}</button>
           </div>
         </section>
       ) : (
         <main>
           <div className="toolbar">
-            <button className="primary" onClick={newTask}>+ Attività</button>
-            <div className="zoom" role="group" aria-label="Zoom">
-              <button onClick={() => setZoom((z) => Math.max(0, z - 1))} disabled={zoom === 0} aria-label="Riduci">−</button>
-              <button onClick={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} disabled={zoom === ZOOMS.length - 1} aria-label="Ingrandisci">+</button>
+            <button className="primary" onClick={newTask}>{t('toolbar.addTask')}</button>
+            <div className="zoom" role="group" aria-label={t('zoom.label')}>
+              <button onClick={() => setZoom((z) => Math.max(0, z - 1))} disabled={zoom === 0} aria-label={t('zoom.out')}>−</button>
+              <button onClick={() => setZoom((z) => Math.min(ZOOMS.length - 1, z + 1))} disabled={zoom === ZOOMS.length - 1} aria-label={t('zoom.in')}>+</button>
             </div>
             <span className="spacer" />
-            <button onClick={() => setShowSettings(true)}>Impostazioni</button>
-            <button className="link" onClick={renameProject}>Rinomina</button>
-            <button className="link danger" onClick={deleteProject}>Elimina</button>
+            <button onClick={() => setShowSettings(true)}>{t('toolbar.settings')}</button>
+            <button className="link" onClick={renameProject}>{t('toolbar.rename')}</button>
+            <button className="link danger" onClick={deleteProject}>{t('toolbar.delete')}</button>
           </div>
           <Gantt tasks={current.tasks} dayWidth={ZOOMS[zoom]} onSelect={(task) => setEditing({ task, isNew: false })} />
           {current.tasks.some((t) => t.driveFolderId) && (
             <p className="hint">
-              {resolveSettings(current).measure === 'fileCount'
-                ? 'Le attività collegate a una cartella di Drive durano di più quando la cartella contiene più file.'
-                : 'Le attività collegate a una cartella di Drive durano di più quando la cartella pesa di più.'}
+              {t(resolveSettings(current).measure === 'fileCount' ? 'hint.byCount' : 'hint.bySize')}
             </p>
           )}
         </main>

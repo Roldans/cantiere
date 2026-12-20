@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { recomputeSchedules } from '../duration'
+import { numberText, parseDecimal } from '../i18n/format'
+import { useI18n } from '../i18n/useI18n'
 import {
   isValidRate, MEASURES, type CalendarMode, type DurationSettings, type Measure, type Rounding, type Task,
 } from '../model'
@@ -11,12 +13,12 @@ interface Props {
   onClose: () => void
 }
 
-const MEASURE_LABEL: Record<Measure, string> = { size: 'Dimensione (MB)', fileCount: 'Numero di file' }
-const RATE_LABEL: Record<Measure, string> = { size: 'MB al giorno', fileCount: 'file al giorno' }
-const toText = (n: number) => String(n).replace('.', ',')
-const parseNum = (t: string) => Number(t.trim().replace(',', '.'))
+const MEASURE_LABEL = { size: 'settings.measure.size', fileCount: 'settings.measure.fileCount' } as const
+const RATE_LABEL = { size: 'rate.perDay.size', fileCount: 'rate.perDay.fileCount' } as const
 
 export function ProjectSettings({ settings, tasks, onSave, onClose }: Props) {
+  const { lang, t } = useI18n()
+  const toText = (n: number) => numberText(n, lang)
   const [measure, setMeasure] = useState<Measure>(settings.measure)
   const [rates, setRates] = useState<Record<Measure, string>>({
     size: toText(settings.ratePerDay.size),
@@ -26,7 +28,7 @@ export function ProjectSettings({ settings, tasks, onSave, onClose }: Props) {
   const [rounding, setRounding] = useState<Rounding>(settings.rounding)
   const [minText, setMinText] = useState(String(settings.minDays))
 
-  const rateOk = (m: Measure) => rates[m].trim() !== '' && isValidRate(parseNum(rates[m]))
+  const rateOk = (m: Measure) => rates[m].trim() !== '' && isValidRate(parseDecimal(rates[m]))
   const minNum = Number(minText.trim())
   const minOk = minText.trim() !== '' && Number.isInteger(minNum) && minNum >= 1
   const valid = rateOk(measure) && minOk
@@ -42,8 +44,8 @@ export function ProjectSettings({ settings, tasks, onSave, onClose }: Props) {
     const next: DurationSettings = {
       measure,
       ratePerDay: {
-        size: rateOk('size') ? parseNum(rates.size) : settings.ratePerDay.size,
-        fileCount: rateOk('fileCount') ? parseNum(rates.fileCount) : settings.ratePerDay.fileCount,
+        size: rateOk('size') ? parseDecimal(rates.size) : settings.ratePerDay.size,
+        fileCount: rateOk('fileCount') ? parseDecimal(rates.fileCount) : settings.ratePerDay.fileCount,
       },
       calendar,
       rounding,
@@ -52,53 +54,51 @@ export function ProjectSettings({ settings, tasks, onSave, onClose }: Props) {
     const { changed } = recomputeSchedules(tasks, next)
     const recalc =
       changed > 0 &&
-      window.confirm(
-        `Con le nuove impostazioni cambierebbero le date di ${changed} ${changed === 1 ? 'attività automatica' : 'attività automatiche'}. Ricalcolarle ora?\n\nOK: ricalcola. Annulla: salva le impostazioni senza toccare le date.`,
-      )
+      window.confirm(t('settings.confirmRecalc', { count: changed }))
     onSave(next, recalc)
   }
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <form className="sheet" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); submit() }}>
-        <h2>Impostazioni del cantiere</h2>
-        <p className="muted">Durata delle attività collegate a una cartella di Drive.</p>
+        <h2>{t('settings.title')}</h2>
+        <p className="muted">{t('settings.intro')}</p>
         <label>
-          Misura
+          {t('settings.measure')}
           <select value={measure} onChange={(e) => changeMeasure(e.target.value as Measure)}>
-            {MEASURES.map((m) => <option key={m} value={m}>{MEASURE_LABEL[m]}</option>)}
+            {MEASURES.map((m) => <option key={m} value={m}>{t(MEASURE_LABEL[m])}</option>)}
           </select>
         </label>
         <label>
-          Ritmo predefinito ({RATE_LABEL[measure]})
+          {t('settings.rate', { perDay: t(RATE_LABEL[measure]) })}
           <input inputMode="decimal" value={rates[measure]} aria-invalid={!rateOk(measure)}
             onChange={(e) => setRates((r) => ({ ...r, [measure]: e.target.value }))} />
         </label>
-        {!rateOk(measure) && <p className="error">Inserisci un numero maggiore di zero.</p>}
+        {!rateOk(measure) && <p className="error">{t('task.err.rate')}</p>}
         <label>
-          Giorni
+          {t('settings.calendar')}
           <select value={calendar} onChange={(e) => setCalendar(e.target.value as CalendarMode)}>
-            <option value="working">Lavorativi (lun-ven)</option>
-            <option value="calendar">Di calendario</option>
+            <option value="working">{t('settings.calendar.working')}</option>
+            <option value="calendar">{t('settings.calendar.calendar')}</option>
           </select>
         </label>
         <label>
-          Arrotondamento
+          {t('settings.rounding')}
           <select value={rounding} onChange={(e) => setRounding(e.target.value as Rounding)}>
-            <option value="up">Per eccesso</option>
-            <option value="nearest">Al più vicino</option>
-            <option value="down">Per difetto</option>
+            <option value="up">{t('settings.rounding.up')}</option>
+            <option value="nearest">{t('settings.rounding.nearest')}</option>
+            <option value="down">{t('settings.rounding.down')}</option>
           </select>
         </label>
         <label>
-          Durata minima (giorni)
+          {t('settings.minDays')}
           <input inputMode="numeric" value={minText} aria-invalid={!minOk} onChange={(e) => setMinText(e.target.value)} />
         </label>
-        {!minOk && <p className="error">Inserisci un numero intero, almeno 1.</p>}
+        {!minOk && <p className="error">{t('settings.err.min')}</p>}
         <div className="actions">
           <span className="spacer" />
-          <button type="button" onClick={onClose}>Annulla</button>
-          <button type="submit" className="primary" disabled={!valid}>Salva</button>
+          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" className="primary" disabled={!valid}>{t('common.save')}</button>
         </div>
       </form>
     </div>
